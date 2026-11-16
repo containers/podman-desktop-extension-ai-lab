@@ -45,7 +45,7 @@ export interface InferenceServerConfig {
   inferenceProvider?: string;
   /**
    * The backend to use to run the models, it must be supported by all the models.
-   * @default the first backend supported by all the models
+   * @default the first backend supported by all the models having an enabled inference provider
    */
   backend?: InferenceType;
   /**

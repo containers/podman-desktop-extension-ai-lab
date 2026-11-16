@@ -101,19 +101,21 @@ export class RecipeManager implements Disposable {
 
     let inferenceServer: InferenceServer | undefined;
     if (isApplicationOptionsWithModelInference(options)) {
-      // elect the first backend of the model, in its order of preference, that is supported by the recipe
-      const backend = getModelInferenceTypes(options.model).find(type => options.recipe.backends?.includes(type));
       // if the recipe and the model have a backend in common, we give priority to using an inference server
-      if (backend) {
+      const backends = getModelInferenceTypes(options.model).filter(backend =>
+        options.recipe.backends?.includes(backend),
+      );
+      if (backends.length > 0) {
         let task: Task | undefined;
         try {
-          inferenceServer = this.inferenceManager.findServerByModel(options.model);
+          inferenceServer = this.inferenceManager.findServerByModel(options.model, backends);
           task = this.taskRegistry.createTask('Starting Inference server', 'loading', labels);
           if (!inferenceServer) {
             const inferenceContainerId = await this.inferenceManager.createInferenceServer(
               await withDefaultConfiguration({
                 modelsInfo: [options.model],
-                backend,
+                // use the preferred backend of the model supported by the recipe
+                backend: this.inferenceManager.getPreferredBackend([options.model], backends),
               }),
             );
             inferenceServer = this.inferenceManager.get(inferenceContainerId);

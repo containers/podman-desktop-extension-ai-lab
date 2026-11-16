@@ -291,30 +291,51 @@ describe('buildRecipe with inference server', () => {
     }
   });
 
-  test.each<[string, string[], string[], InferenceType]>([
-    ['first backend of the model', ['llama-cpp', 'openvino'], ['llama-cpp', 'openvino'], InferenceType.LLAMA_CPP],
+  test.each<[string, string[], string[], string[], InferenceType]>([
     [
-      'first backend of the model supported by the recipe',
+      'preferred backend of the model supported by the recipe',
+      ['llama-cpp'],
+      ['openvino', 'llama-cpp'],
+      ['llama-cpp'],
+      InferenceType.LLAMA_CPP,
+    ],
+    [
+      'second backend of the model supported by the recipe',
       ['openvino'],
       ['llama-cpp', 'openvino'],
+      ['openvino'],
       InferenceType.OPENVINO,
     ],
-  ])('inference server should be created with the %s', async (_, recipeBackends, modelBackends, expectedBackend) => {
-    vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue(undefined);
-    vi.mocked(inferenceManagerMock.createInferenceServer).mockResolvedValue('inference-container');
-    vi.mocked(inferenceManagerMock.get).mockReturnValue(inferenceServerMock);
+    [
+      'backends in common restricted to the preferred order of the model',
+      ['openvino', 'llama-cpp'],
+      ['llama-cpp', 'openvino'],
+      ['llama-cpp', 'openvino'],
+      InferenceType.LLAMA_CPP,
+    ],
+  ])(
+    'inference server should be created with the %s',
+    async (_, recipeBackends, modelBackends, expectedAllowed, expectedBackend) => {
+      vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue(undefined);
+      vi.mocked(inferenceManagerMock.getPreferredBackend).mockReturnValue(expectedBackend);
+      vi.mocked(inferenceManagerMock.createInferenceServer).mockResolvedValue('inference-container');
+      vi.mocked(inferenceManagerMock.get).mockReturnValue(inferenceServerMock);
 
-    const manager = await getInitializedRecipeManager();
+      const manager = await getInitializedRecipeManager();
+      const model = { ...modelInfoMock, backends: modelBackends };
 
-    const result = await manager.buildRecipe({
-      connection: connectionMock,
-      recipe: { ...recipeMock, backends: recipeBackends },
-      model: { ...modelInfoMock, backends: modelBackends },
-    });
+      const result = await manager.buildRecipe({
+        connection: connectionMock,
+        recipe: { ...recipeMock, backends: recipeBackends },
+        model,
+      });
 
-    expect(inferenceManagerMock.createInferenceServer).toHaveBeenCalledWith(
-      expect.objectContaining({ backend: expectedBackend }),
-    );
-    expect(result.inferenceServer).toBe(inferenceServerMock);
-  });
+      expect(inferenceManagerMock.findServerByModel).toHaveBeenCalledWith(model, expectedAllowed);
+      expect(inferenceManagerMock.getPreferredBackend).toHaveBeenCalledWith([model], expectedAllowed);
+      expect(inferenceManagerMock.createInferenceServer).toHaveBeenCalledWith(
+        expect.objectContaining({ modelsInfo: [model], backend: expectedBackend }),
+      );
+      expect(result.inferenceServer).toBe(inferenceServerMock);
+    },
+  );
 });

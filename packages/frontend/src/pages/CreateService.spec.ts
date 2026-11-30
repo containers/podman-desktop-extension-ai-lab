@@ -472,7 +472,6 @@ describe('context size', () => {
     ...DUMMY_DOWNLOADED_MODEL,
     id: 'dummy-llama-id',
     name: 'dummy-llama-name',
-    backend: 'llama-cpp',
   };
 
   const metadataWithContext = (contextLength: number): Record<string, unknown> => ({

@@ -47,6 +47,7 @@ vi.mock('../utils/client', () => ({
   studioClient: {
     requestCreateInferenceServer: vi.fn(),
     getHostFreePort: vi.fn(),
+    getModelMetadata: vi.fn(),
     checkContainerConnectionStatusAndResources: vi.fn(),
     getExtensionConfiguration: vi.fn(),
   },
@@ -114,6 +115,7 @@ beforeEach(() => {
   vi.mocked(studioClient.checkContainerConnectionStatusAndResources).mockResolvedValue(runningMachineConnectionInfo);
   vi.mocked(studioClient.requestCreateInferenceServer).mockResolvedValue('dummyTrackingId');
   vi.mocked(studioClient.getHostFreePort).mockResolvedValue(8888);
+  vi.mocked(studioClient.getModelMetadata).mockResolvedValue({});
   vi.mocked(studioClient.getExtensionConfiguration).mockResolvedValue({
     experimentalGPU: false,
     apiPort: 0,
@@ -473,38 +475,82 @@ describe('context size', () => {
     backend: 'llama-cpp',
   };
 
-  const DUMMY_OPENVINO_MODEL: ModelInfo = {
-    ...DUMMY_DOWNLOADED_MODEL,
-    id: 'dummy-openvino-id',
-    name: 'dummy-openvino-name',
-    backend: 'openvino',
-  };
+  const metadataWithContext = (contextLength: number): Record<string, unknown> => ({
+    'general.architecture': 'llama',
+    'llama.context_length': contextLength,
+  });
 
-  test('context size input should be hidden for models not using llama.cpp', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_OPENVINO_MODEL]);
+  beforeEach(() => {
+    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_LLAMA_MODEL]);
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue(metadataWithContext(131072));
+  });
+
+  test('context size input should be hidden when the model does not declare a context length', async () => {
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue({ 'general.architecture': 'whisper' });
 
     render(CreateService);
 
     await vi.waitFor(() => {
       expect(screen.getByTitle('Create service')).toBeEnabled();
     });
+    await vi.waitFor(() => expect(studioClient.getModelMetadata).toHaveBeenCalledWith('dummy-llama-id'));
     expect(screen.queryByLabelText('Context size input')).toBeNull();
   });
 
-  test('context size input should be visible with the default value for llama.cpp models', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_LLAMA_MODEL]);
+  test('context size input should be hidden when the model metadata cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(studioClient.getModelMetadata).mockRejectedValue(new Error('not a gguf'));
 
+    render(CreateService);
+
+    await vi.waitFor(() => expect(studioClient.getModelMetadata).toHaveBeenCalledWith('dummy-llama-id'));
+    await vi.waitFor(() => {
+      expect(screen.getByTitle('Create service')).toBeEnabled();
+    });
+    expect(screen.queryByLabelText('Context size input')).toBeNull();
+  });
+
+  test('context size should not be sent when the model does not declare a context length', async () => {
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue({});
+
+    render(CreateService);
+
+    const createBtn = screen.getByTitle('Create service');
+    await vi.waitFor(() => expect(createBtn).toBeEnabled());
+    await fireEvent.click(createBtn);
+
+    expect(studioClient.requestCreateInferenceServer).toHaveBeenCalledWith(
+      expect.objectContaining({ ctxSize: undefined }),
+    );
+  });
+
+  test('context size input should be visible with the default value', async () => {
     render(CreateService);
 
     const input = await vi.waitFor(() => screen.getByLabelText('Context size input'));
     expect(input).toHaveValue('4096');
   });
 
-  test('default context size should be sent when creating a llama.cpp service', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_LLAMA_MODEL]);
+  test('the model maximum should be shown next to the label', async () => {
+    render(CreateService);
+
+    await vi.waitFor(() => screen.getByLabelText('Context size input'));
+    expect(screen.getByText('Context size (tokens) - Max 131072')).toBeInTheDocument();
+  });
+
+  test('the default context size should not exceed the model maximum', async () => {
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue(metadataWithContext(2048));
 
     render(CreateService);
 
+    const input = await vi.waitFor(() => screen.getByLabelText('Context size input'));
+    expect(input).toHaveValue('2048');
+  });
+
+  test('default context size should be sent when creating a service', async () => {
+    render(CreateService);
+
+    await vi.waitFor(() => screen.getByLabelText('Context size input'));
     const createBtn = screen.getByTitle('Create service');
     await vi.waitFor(() => expect(createBtn).toBeEnabled());
     await fireEvent.click(createBtn);
@@ -517,9 +563,7 @@ describe('context size', () => {
     });
   });
 
-  test('context size set by the user should be sent when creating a llama.cpp service', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_LLAMA_MODEL]);
-
+  test('context size set by the user should be sent when creating a service', async () => {
     render(CreateService);
 
     const input = await vi.waitFor(() => screen.getByLabelText('Context size input'));
@@ -534,7 +578,7 @@ describe('context size', () => {
   });
 
   test('create button should be disabled when the context size exceeds the model maximum', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([{ ...DUMMY_LLAMA_MODEL, maxCtxSize: 32768 }]);
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue(metadataWithContext(32768));
 
     render(CreateService);
 
@@ -547,8 +591,8 @@ describe('context size', () => {
     });
   });
 
-  test('a context size above the global limit should be accepted when the model supports it', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([{ ...DUMMY_LLAMA_MODEL, maxCtxSize: 262144 }]);
+  test('a context size above 131072 should be accepted when the model supports it', async () => {
+    vi.mocked(studioClient.getModelMetadata).mockResolvedValue(metadataWithContext(262144));
 
     render(CreateService);
 
@@ -565,18 +609,15 @@ describe('context size', () => {
     );
   });
 
-  test('the model maximum should be shown in the help text', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([{ ...DUMMY_LLAMA_MODEL, maxCtxSize: 32768 }]);
-
+  test('the help text should explain the context size', async () => {
     render(CreateService);
 
     await vi.waitFor(() => screen.getByLabelText('Context size input'));
-    expect(screen.getByText(/up to 32768 for this model/)).toBeInTheDocument();
+    expect(screen.getByText(/How much text the model can handle at once/)).toBeInTheDocument();
+    expect(screen.getByText(/delete and recreate the service/)).toBeInTheDocument();
   });
 
   test('create button should be disabled when the context size is out of range', async () => {
-    vi.mocked(ModelsInfoStore).modelsInfo = readable([DUMMY_LLAMA_MODEL]);
-
     render(CreateService);
 
     const input = await vi.waitFor(() => screen.getByLabelText('Context size input'));

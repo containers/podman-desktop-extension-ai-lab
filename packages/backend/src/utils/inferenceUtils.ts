@@ -25,7 +25,6 @@ import {
 import {
   type CreationInferenceServerOptions,
   type InferenceServerConfig,
-  LLAMA_CPP_MAX_CTX_SIZE,
   LLAMA_CPP_MIN_CTX_SIZE,
 } from '@shared/models/InferenceServerConfig';
 import { getFreeRandomPort } from './ports';
@@ -78,13 +77,12 @@ export async function withDefaultConfiguration(
 ): Promise<InferenceServerConfig> {
   if (options.modelsInfo.length === 0) throw new Error('modelsInfo need to contain at least one element.');
 
-  // the upper bound is the maximum context of the model when the catalog provides it
-  const maxCtxSize = options.modelsInfo[0].maxCtxSize ?? LLAMA_CPP_MAX_CTX_SIZE;
+  // the maximum is the context of the model (GGUF metadata): it is checked when the service is requested
   if (
     options.ctxSize !== undefined &&
-    (!Number.isInteger(options.ctxSize) || options.ctxSize < LLAMA_CPP_MIN_CTX_SIZE || options.ctxSize > maxCtxSize)
+    (!Number.isInteger(options.ctxSize) || options.ctxSize < LLAMA_CPP_MIN_CTX_SIZE)
   ) {
-    throw new Error(`ctxSize must be an integer between ${LLAMA_CPP_MIN_CTX_SIZE} and ${maxCtxSize}.`);
+    throw new Error(`ctxSize must be an integer greater than or equal to ${LLAMA_CPP_MIN_CTX_SIZE}.`);
   }
 
   return {

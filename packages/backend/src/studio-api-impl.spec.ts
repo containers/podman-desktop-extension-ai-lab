@@ -374,3 +374,79 @@ test('navigateToEditConnectionProvider should call navigation.navigateToEditProv
   await timeout(0);
   expect(navigationSpy).toHaveBeenCalledWith(connection);
 });
+
+describe('requestCreateInferenceServer', () => {
+  const model = { id: 'model-id' } as unknown as ModelInfo;
+  const getModelMetadata = vi.fn();
+  const requestCreateInferenceServer = vi.fn();
+  let api: StudioApiImpl;
+
+  beforeEach(() => {
+    requestCreateInferenceServer.mockResolvedValue('tracking-id');
+    api = new StudioApiImpl(
+      applicationManager,
+      catalogManager,
+      { getModelMetadata } as unknown as ModelsManager,
+      { logUsage: vi.fn(), logError: vi.fn() } as unknown as TelemetryLogger,
+      localRepositoryRegistry,
+      {} as unknown as TaskRegistry,
+      { requestCreateInferenceServer } as unknown as InferenceManager,
+      {} as unknown as PlaygroundV2Manager,
+      {} as unknown as SnippetManager,
+      {} as unknown as CancellationTokenRegistry,
+      {} as unknown as ConfigurationRegistry,
+      {} as unknown as RecipeManager,
+      podmanConnectionMock,
+      {} as unknown as NavigationRegistry,
+    );
+  });
+
+  test('should not read the model metadata without ctxSize', async () => {
+    await api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000 });
+
+    expect(getModelMetadata).not.toHaveBeenCalled();
+    expect(requestCreateInferenceServer).toHaveBeenCalled();
+  });
+
+  test.each([512, 32768])('should accept ctxSize %d up to the model maximum', async ctxSize => {
+    getModelMetadata.mockResolvedValue({ 'general.architecture': 'llama', 'llama.context_length': 32768 });
+
+    await api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000, ctxSize });
+
+    expect(getModelMetadata).toHaveBeenCalledWith('model-id');
+    expect(requestCreateInferenceServer).toHaveBeenCalledWith(expect.objectContaining({ ctxSize }));
+  });
+
+  test('should reject ctxSize above the model maximum', async () => {
+    getModelMetadata.mockResolvedValue({ 'general.architecture': 'llama', 'llama.context_length': 32768 });
+
+    await expect(api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000, ctxSize: 32769 })).rejects.toThrow(
+      'ctxSize cannot be greater than the maximum context size of the model (32768).',
+    );
+    expect(requestCreateInferenceServer).not.toHaveBeenCalled();
+  });
+
+  test('should accept ctxSize when the model does not declare a context length', async () => {
+    getModelMetadata.mockResolvedValue({ 'general.architecture': 'llama' });
+
+    await api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000, ctxSize: 262144 });
+
+    expect(requestCreateInferenceServer).toHaveBeenCalledWith(expect.objectContaining({ ctxSize: 262144 }));
+  });
+
+  test('should accept ctxSize when the model metadata cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getModelMetadata.mockRejectedValue(new Error('not a gguf'));
+
+    await api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000, ctxSize: 8192 });
+
+    expect(requestCreateInferenceServer).toHaveBeenCalledWith(expect.objectContaining({ ctxSize: 8192 }));
+  });
+
+  test('should reject an invalid ctxSize before reading the metadata', async () => {
+    await expect(api.requestCreateInferenceServer({ modelsInfo: [model], port: 8000, ctxSize: 0 })).rejects.toThrow(
+      'ctxSize must be an integer greater than or equal to 512.',
+    );
+    expect(getModelMetadata).not.toHaveBeenCalled();
+  });
+});

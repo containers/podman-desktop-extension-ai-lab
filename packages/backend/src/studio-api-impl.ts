@@ -31,7 +31,8 @@ import type { LocalRepository } from '@shared/models/ILocalRepository';
 import type { LocalRepositoryRegistry } from './registries/LocalRepositoryRegistry';
 import path from 'node:path';
 import type { InferenceServer, InferenceType } from '@shared/models/IInference';
-import type { CreationInferenceServerOptions } from '@shared/models/InferenceServerConfig';
+import type { CreationInferenceServerOptions, InferenceServerConfig } from '@shared/models/InferenceServerConfig';
+import { getGGUFContextLength } from '@shared/models/GGUFMetadata';
 import type { InferenceManager } from './managers/inference/inferenceManager';
 import type { Conversation } from '@shared/models/IPlaygroundMessage';
 import type { PlaygroundV2Manager } from './managers/playgroundV2Manager';
@@ -178,10 +179,31 @@ export class StudioApiImpl implements StudioAPI {
   async requestCreateInferenceServer(options: CreationInferenceServerOptions): Promise<string> {
     try {
       const config = await withDefaultConfiguration(options);
+      await this.checkContextSize(config);
       return this.inferenceManager.requestCreateInferenceServer(config);
     } catch (err: unknown) {
       console.error('Something went wrong while trying to start inference server', err);
       throw err;
+    }
+  }
+
+  /**
+   * The context size cannot exceed the maximum context of the model, declared in its GGUF metadata.
+   * The check is skipped when the maximum cannot be determined.
+   */
+  protected async checkContextSize(config: InferenceServerConfig): Promise<void> {
+    if (config.ctxSize === undefined) return;
+
+    let maxCtxSize: number | undefined;
+    try {
+      maxCtxSize = getGGUFContextLength(await this.modelsManager.getModelMetadata(config.modelsInfo[0].id));
+    } catch (err: unknown) {
+      console.warn('Cannot get the maximum context size of the model, skipping the context size check.', err);
+      return;
+    }
+
+    if (maxCtxSize !== undefined && config.ctxSize > maxCtxSize) {
+      throw new Error(`ctxSize cannot be greater than the maximum context size of the model (${maxCtxSize}).`);
     }
   }
 

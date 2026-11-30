@@ -2,12 +2,8 @@
 import { faExclamationCircle, faLocationArrow, faPlus, faPlusCircle } from '@fortawesome/free-solid-svg-icons';
 import { modelsInfo } from '/@/stores/modelsInfo';
 import type { ModelInfo } from '@shared/models/IModelInfo';
-import { InferenceType } from '@shared/models/IInference';
-import {
-  LLAMA_CPP_DEFAULT_CTX_SIZE,
-  LLAMA_CPP_MAX_CTX_SIZE,
-  LLAMA_CPP_MIN_CTX_SIZE,
-} from '@shared/models/InferenceServerConfig';
+import { LLAMA_CPP_DEFAULT_CTX_SIZE, LLAMA_CPP_MIN_CTX_SIZE } from '@shared/models/InferenceServerConfig';
+import { getGGUFContextLength } from '@shared/models/GGUFMetadata';
 import Fa from 'svelte-fa';
 import { router } from 'tinro';
 import { onMount } from 'svelte';
@@ -47,12 +43,13 @@ let startedContainerProviderConnectionInfo: ContainerProviderConnectionInfo[] = 
 let containerPort: number | undefined = $state(undefined);
 // The model is the bind value to ModelSelect form
 let model: ModelInfo | undefined = $state(undefined);
-// The context size is the bind value to the context size form input (llama.cpp models only)
+// The context size is the bind value to the context size form input
 let ctxSize: number = $state(LLAMA_CPP_DEFAULT_CTX_SIZE);
 let ctxSizeError: string | undefined = $state(undefined);
-let isLlamaCpp: boolean = $derived.by(() => model?.backend === InferenceType.LLAMA_CPP);
-// The context size cannot exceed the maximum of the model, when the catalog provides it
-let maxCtxSize: number = $derived.by(() => model?.maxCtxSize ?? LLAMA_CPP_MAX_CTX_SIZE);
+// The maximum context size is declared by the model file (GGUF metadata). The context size can only
+// be configured for the models declaring it.
+let maxCtxSize: number | undefined = $state(undefined);
+let supportsCtxSize: boolean = $derived(maxCtxSize !== undefined);
 // If the creation of a new inference service fail
 let errorMsg: string | undefined = $state(undefined);
 // The containerId will be included in the tasks when the creation
@@ -73,6 +70,29 @@ $effect(() => {
   if (!containerProviderConnection && startedContainerProviderConnectionInfo.length > 0) {
     containerProviderConnection = startedContainerProviderConnectionInfo[0];
   }
+});
+
+// Read the maximum context size of the selected model
+$effect(() => {
+  const modelId = model?.id;
+  maxCtxSize = undefined;
+  if (!modelId) return;
+
+  let cancelled = false;
+  studioClient
+    .getModelMetadata(modelId)
+    .then(metadata => {
+      if (cancelled) return;
+      maxCtxSize = getGGUFContextLength(metadata);
+      if (maxCtxSize !== undefined) ctxSize = Math.min(LLAMA_CPP_DEFAULT_CTX_SIZE, maxCtxSize);
+    })
+    .catch((err: unknown) => {
+      console.warn('Cannot get the maximum context size of the model', err);
+    });
+
+  return (): void => {
+    cancelled = true;
+  };
 });
 
 const onContainerPortInput = (event: Event): void => {
@@ -96,7 +116,7 @@ const submit = async (): Promise<void> => {
       modelsInfo: [$state.snapshot(model)],
       port: $state.snapshot(containerPort),
       connection: $state.snapshot(containerProviderConnection),
-      ctxSize: isLlamaCpp ? $state.snapshot(ctxSize) : undefined,
+      ctxSize: supportsCtxSize ? $state.snapshot(ctxSize) : undefined,
     });
     router.location.query.set('trackingId', trackingId);
   } catch (err: unknown) {
@@ -236,10 +256,11 @@ export function goToUpPage(): void {
             disabled={loading}
             required />
           <!-- Removed "type" above, svelte 5 "Input" no longer uses it -->
-          <!-- context size input (llama.cpp only) -->
-          {#if isLlamaCpp}
-            <label for="ctxSize" class="pt-4 block mb-2 font-bold text-[var(--pd-content-card-header-text)]"
-              >Context size</label>
+          <!-- context size input (models declaring a maximum context size only) -->
+          {#if maxCtxSize !== undefined}
+            <label for="ctxSize" class="pt-4 block mb-2 font-bold text-[var(--pd-content-card-header-text)]">
+              Context size (tokens) - Max {maxCtxSize}
+            </label>
             <NumberInput
               type="integer"
               name="ctxSize"
@@ -252,9 +273,8 @@ export function goToUpPage(): void {
               disabled={loading}
               class="w-full" />
             <div class="text-sm pt-1 text-[var(--pd-content-card-text)]">
-              Maximum number of tokens (prompt and response) the model can handle, up to {maxCtxSize} for this model. Larger
-              values use more memory: the service may stop if the machine does not have enough. It cannot be changed once
-              the service is created: delete and recreate the service to change it.
+              How much text the model can handle at once. Higher values allow longer conversations but use more memory,
+              and too high can stop the service from working. To change it, delete and recreate the service.
             </div>
           {/if}
         </div>
@@ -271,7 +291,7 @@ export function goToUpPage(): void {
                 disabled={!model ||
                   !containerPort ||
                   !containerProviderConnection ||
-                  (isLlamaCpp && ctxSizeError !== undefined)}
+                  (supportsCtxSize && ctxSizeError !== undefined)}
                 icon={faPlusCircle}>
                 Create service
               </Button>

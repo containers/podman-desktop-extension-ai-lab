@@ -28,8 +28,8 @@ import { ApplicationManager } from './applicationManager';
 import type { Recipe, RecipeImage } from '@shared/models/IRecipe';
 import type { ModelInfo } from '@shared/models/IModelInfo';
 import { VMType } from '@shared/models/IPodman';
-import { POD_LABEL_MODEL_ID, POD_LABEL_RECIPE_ID } from '../../utils/RecipeConstants';
-import type { InferenceServer } from '@shared/models/IInference';
+import { POD_LABEL_INFERENCE_TYPE, POD_LABEL_MODEL_ID, POD_LABEL_RECIPE_ID } from '../../utils/RecipeConstants';
+import { type InferenceServer, InferenceType } from '@shared/models/IInference';
 import type { RpcExtension } from '@shared/messages/MessageProxy';
 import type { ApplicationOptions } from '../../models/ApplicationOptions';
 
@@ -47,11 +47,14 @@ const podmanConnectionMock = {
   onPodmanConnectionEvent: vi.fn(),
 } as unknown as PodmanConnection;
 
-const catalogManagerMock = {} as unknown as CatalogManager;
+const catalogManagerMock = {
+  getRecipes: vi.fn(),
+} as unknown as CatalogManager;
 
 const modelsManagerMock = {
   requestDownloadModel: vi.fn(),
   uploadModelToPodmanMachine: vi.fn(),
+  getModelsInfo: vi.fn(),
 } as unknown as ModelsManager;
 
 const telemetryMock = {
@@ -492,5 +495,67 @@ describe.each([true, false])('pullApplication, with model is %o', withModel => {
           : undefined,
       }),
     );
+  });
+});
+
+describe('backend of an application', () => {
+  test('the backend of the inference server used should be stored in the pod labels', async () => {
+    vi.mocked(recipeManager.buildRecipe).mockResolvedValue({
+      images: [recipeImageInfoMock],
+      inferenceServer: {
+        connection: {
+          port: 56001,
+        },
+        type: InferenceType.OPENVINO,
+      } as InferenceServer,
+    });
+
+    await getInitializedApplicationManager().pullApplication({
+      connection: connectionMock,
+      recipe: recipeMock,
+      model: remoteModelMock,
+    });
+
+    expect(podManager.createPod).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: {
+          [POD_LABEL_MODEL_ID]: remoteModelMock.id,
+          [POD_LABEL_RECIPE_ID]: recipeMock.id,
+          [POD_LABEL_INFERENCE_TYPE]: InferenceType.OPENVINO,
+        },
+      }),
+    );
+  });
+
+  function adoptPod(manager: ApplicationManager, labels: Record<string, string>): void {
+    const listener = vi.mocked(podManager.onStartPodEvent).mock.calls[0][0];
+    listener({
+      engineId: 'test-engine-id',
+      Id: 'test-pod-id',
+      Labels: {
+        [POD_LABEL_MODEL_ID]: remoteModelMock.id,
+        [POD_LABEL_RECIPE_ID]: recipeMock.id,
+        ...labels,
+      },
+    } as unknown as PodInfo);
+  }
+
+  test('the backend stored in the pod labels should be used', () => {
+    const manager = getInitializedApplicationManager();
+    adoptPod(manager, { [POD_LABEL_INFERENCE_TYPE]: InferenceType.OPENVINO });
+
+    expect(manager.getApplicationsState()).toEqual([expect.objectContaining({ backend: InferenceType.OPENVINO })]);
+    expect(catalogManagerMock.getRecipes).not.toHaveBeenCalled();
+  });
+
+  test('without backend in the pod labels, the first backend of the model supported by the recipe should be used', () => {
+    vi.mocked(catalogManagerMock.getRecipes).mockReturnValue([{ ...recipeMock, backends: [InferenceType.LLAMA_CPP] }]);
+    vi.mocked(modelsManagerMock.getModelsInfo).mockReturnValue([
+      { ...remoteModelMock, backends: [InferenceType.OPENVINO, InferenceType.LLAMA_CPP] },
+    ]);
+    const manager = getInitializedApplicationManager();
+    adoptPod(manager, {});
+
+    expect(manager.getApplicationsState()).toEqual([expect.objectContaining({ backend: InferenceType.LLAMA_CPP })]);
   });
 });

@@ -239,6 +239,9 @@ export class InferenceManager extends Publisher<InferenceServer[]> implements Di
     if (config.inferenceProvider) {
       provider = this.inferenceProviderRegistry.get(config.inferenceProvider);
       if (!provider.enabled()) throw new Error('provider requested is not enabled.');
+      if (config.backend && provider.type !== config.backend) {
+        throw new Error(`provider ${config.inferenceProvider} does not support the backend ${config.backend}.`);
+      }
     } else {
       const backend = config.backend ?? this.getPreferredBackend(config.modelsInfo);
       const providers: InferenceProvider[] = backend ? this.getEnabledProviders(backend) : [];

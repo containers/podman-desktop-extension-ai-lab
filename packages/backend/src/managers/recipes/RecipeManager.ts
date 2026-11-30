@@ -110,6 +110,13 @@ export class RecipeManager implements Disposable {
         try {
           inferenceServer = this.inferenceManager.findServerByModel(options.model, backends);
           task = this.taskRegistry.createTask('Starting Inference server', 'loading', labels);
+          // a model is served by a single inference server: it cannot be used if the recipe does not support its backend.
+          // This check must be done once the task is created, otherwise the error would be ignored below
+          if (inferenceServer && !backends.includes(inferenceServer.type)) {
+            throw new Error(
+              `the model ${options.model.name} is already served by an inference server running ${inferenceServer.type}, which is not supported by the recipe. Delete this inference server to start the recipe.`,
+            );
+          }
           if (!inferenceServer) {
             const inferenceContainerId = await this.inferenceManager.createInferenceServer(
               await withDefaultConfiguration({

@@ -561,7 +561,7 @@ describe('Create Inference Server with models supporting several backends', () =
         port: 8888,
         backend: InferenceType.WHISPER_CPP,
       }),
-    ).rejects.toThrowError('backend whisper-cpp is not supported by the models.');
+    ).rejects.toThrow('backend whisper-cpp is not supported by the models.');
   });
 
   test('requested backend should be used and stored in the labels', async () => {
@@ -620,7 +620,42 @@ describe('Create Inference Server with models supporting several backends', () =
         port: 8888,
         backend: InferenceType.OPENVINO,
       }),
-    ).rejects.toThrowError('no enabled provider could be found.');
+    ).rejects.toThrow('no enabled provider could be found.');
+  });
+
+  test('requested provider not running the requested backend should throw an error', async () => {
+    mockProviders({ [InferenceType.OPENVINO]: true, [InferenceType.LLAMA_CPP]: true });
+    vi.mocked(inferenceProviderRegistryMock.get).mockReturnValue(providers[InferenceType.OPENVINO]);
+    const inferenceManager = await getInitializedInferenceManager();
+    await expect(
+      inferenceManager.createInferenceServer({
+        labels: {},
+        modelsInfo: [model],
+        port: 8888,
+        inferenceProvider: 'OpenVINO',
+        backend: InferenceType.LLAMA_CPP,
+      }),
+    ).rejects.toThrow('provider OpenVINO does not support the backend llama-cpp.');
+    expect(providers[InferenceType.OPENVINO].perform).not.toHaveBeenCalled();
+  });
+
+  test('requested provider should be used and its backend stored in the labels', async () => {
+    mockProviders({ [InferenceType.OPENVINO]: true, [InferenceType.LLAMA_CPP]: true });
+    vi.mocked(inferenceProviderRegistryMock.get).mockReturnValue(providers[InferenceType.LLAMA_CPP]);
+    const inferenceManager = await getInitializedInferenceManager();
+    const result = await inferenceManager.createInferenceServer({
+      labels: {},
+      modelsInfo: [model],
+      port: 8888,
+      inferenceProvider: 'LLama-cpp',
+    });
+
+    expect(result).toBe('llama-cpp-container-id');
+    expect(providers[InferenceType.LLAMA_CPP].perform).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: { [LABEL_INFERENCE_TYPE]: InferenceType.LLAMA_CPP },
+      }),
+    );
   });
 
   test('getPreferredBackend should only consider the allowed backends', async () => {
@@ -656,7 +691,7 @@ describe('Create Inference Server with models supporting several backends', () =
     expect(inferenceManager.findServerByModel(model, [InferenceType.LLAMA_CPP])?.container.containerId).toBe(
       'openvino-container-id',
     );
-    expect(() => inferenceManager.findServerByModel(model, [InferenceType.WHISPER_CPP])).toThrowError(
+    expect(() => inferenceManager.findServerByModel(model, [InferenceType.WHISPER_CPP])).toThrow(
       'no enabled provider could be found.',
     );
   });

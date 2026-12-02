@@ -34,7 +34,6 @@ export async function handleWebview(
   });
   await playExpect(aiLabPodmanExtensionButton).toBeEnabled();
   await aiLabPodmanExtensionButton.click();
-  await page.waitForTimeout(2_000);
 
   const webView = page.getByRole('document', { name: AI_LAB_PAGE_BODY_LABEL });
   await playExpect(webView).toBeVisible();

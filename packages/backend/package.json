@@ -108,7 +108,7 @@
     "@ai-sdk/openai-compatible": "^3.0.96",
     "@huggingface/gguf": "^0.4.6",
     "@huggingface/hub": "^2.18.0",
-    "ai": "^7.0.183",
+    "ai": "^7.0.184",
     "express": "^5.3.0",
     "express-openapi-validator": "^5.6.2",
     "isomorphic-git": "^1.44.19",

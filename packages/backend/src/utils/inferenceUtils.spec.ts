@@ -55,6 +55,34 @@ describe('withDefaultConfiguration', () => {
     expect(result.image).toBeUndefined();
     expect(result.labels).toStrictEqual({});
     expect(result.connection).toBeUndefined();
+    expect(result.ctxSize).toBeUndefined();
+  });
+
+  test('ctxSize should be passed through', async () => {
+    const result = await withDefaultConfiguration({
+      modelsInfo: [{ id: 'dummyId' } as unknown as ModelInfo],
+      ctxSize: 32768,
+    });
+
+    expect(result.ctxSize).toBe(32768);
+  });
+
+  test('ctxSize on the minimum should be accepted', async () => {
+    const result = await withDefaultConfiguration({
+      modelsInfo: [{ id: 'dummyId' } as unknown as ModelInfo],
+      ctxSize: 512,
+    });
+
+    expect(result.ctxSize).toBe(512);
+  });
+
+  test.each([0, -1, 511, 4096.5, Number.NaN])('ctxSize %d should be rejected', async ctxSize => {
+    await expect(
+      withDefaultConfiguration({
+        modelsInfo: [{ id: 'dummyId' } as unknown as ModelInfo],
+        ctxSize,
+      }),
+    ).rejects.toThrowError('ctxSize must be an integer greater than or equal to 512.');
   });
 
   test('expect no default values', async () => {

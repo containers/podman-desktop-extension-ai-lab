@@ -17,13 +17,14 @@
  ***********************************************************************/
 import {
   containerEngine,
+  Disposable,
   type ContainerInfo,
   type ContainerInspectInfo,
   type TelemetryLogger,
 } from '@podman-desktop/api';
 import type { ContainerRegistry } from '../../registries/ContainerRegistry';
 import type { PodmanConnection } from '../podmanConnection';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { InferenceManager } from './inferenceManager';
 import type { ModelsManager } from '../modelsManager';
 import { LABEL_INFERENCE_SERVER } from '../../utils/inferenceUtils';
@@ -94,6 +95,8 @@ const getInitializedInferenceManager = async (): Promise<InferenceManager> => {
     inferenceProviderRegistryMock,
     catalogManager,
   );
+  // dispose the manager after the test to stop watching the containers of its servers
+  onTestFinished(() => manager.dispose());
   manager.init();
   await vi.waitUntil(manager.isInitialize.bind(manager), {
     interval: 200,
@@ -108,6 +111,9 @@ const mockListContainers = (containers: Partial<ContainerInfo>[]): void => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // allow the container watchers (status polling) to be disposed
+  vi.mocked(Disposable.create).mockImplementation(func => ({ dispose: func }));
+  vi.mocked(containerRegistryMock.subscribe).mockReturnValue({ dispose: vi.fn() });
   // Default listContainers is empty
   mockListContainers([]);
   vi.mocked(rpcExtensionMock.fire).mockResolvedValue(true);
@@ -146,6 +152,8 @@ describe('init Inference Manager', () => {
       inferenceProviderRegistryMock,
       catalogManager,
     );
+    // dispose the manager after the test to stop watching the containers of its servers
+    onTestFinished(() => manager.dispose());
     manager.init();
     await vi.waitUntil(manager.isInitialize.bind(manager), {
       interval: 200,
@@ -287,6 +295,8 @@ describe('Create Inference Server', () => {
       inferenceProviderRegistryMock,
       catalogManager,
     );
+    // dispose the manager after the test to stop watching the containers of its servers
+    onTestFinished(() => manager.dispose());
     manager.init();
     expect(manager.isInitialize()).toBeFalsy();
 
@@ -335,6 +345,8 @@ describe('Create Inference Server', () => {
       inferenceProviderRegistryMock,
       catalogManager,
     );
+    // dispose the manager after the test to stop watching the containers of its servers
+    onTestFinished(() => manager.dispose());
     manager.init();
 
     // First create fails because initialization exhausted its retries (instead of hanging forever).
@@ -402,6 +414,8 @@ describe('Create Inference Server', () => {
     // resolves (and no stray timer leaks into later tests).
     vi.useFakeTimers();
     try {
+      // dispose the manager after the test to stop watching the containers of its servers
+      onTestFinished(() => manager.dispose());
       manager.init();
 
       const createPromise = manager.createInferenceServer({
@@ -603,6 +617,8 @@ describe('Start Inference Server', () => {
       inferenceProviderRegistryMock,
       catalogManager,
     );
+    // dispose the manager after the test to stop watching the containers of its servers
+    onTestFinished(() => manager.dispose());
     manager.init();
     expect(manager.isInitialize()).toBeFalsy();
 

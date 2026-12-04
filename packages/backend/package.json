@@ -104,11 +104,11 @@
     "typecheck": "pnpm run generate && tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/mcp": "^2.0.107",
-    "@ai-sdk/openai-compatible": "^3.0.97",
+    "@ai-sdk/mcp": "^2.0.108",
+    "@ai-sdk/openai-compatible": "^3.0.98",
     "@huggingface/gguf": "^0.4.6",
     "@huggingface/hub": "^2.18.0",
-    "ai": "^7.0.185",
+    "ai": "^7.0.187",
     "express": "^5.3.0",
     "express-openapi-validator": "^5.6.2",
     "isomorphic-git": "^1.44.19",
@@ -124,8 +124,8 @@
     "xml-js": "^1.6.11"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "^4.0.39",
-    "@ai-sdk/provider-utils": "^5.0.86",
+    "@ai-sdk/provider": "^4.0.40",
+    "@ai-sdk/provider-utils": "^5.0.87",
     "@podman-desktop/api": "^1.30.5",
     "@rollup/plugin-replace": "^6.0.3",
     "@types/express": "^5.0.6",

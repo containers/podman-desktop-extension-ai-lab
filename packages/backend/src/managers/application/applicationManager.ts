@@ -45,6 +45,7 @@ import { SECOND } from '../../workers/provider/LlamaCppPython';
 import type { RecipeManager } from '../recipes/RecipeManager';
 import {
   POD_LABEL_APP_PORTS,
+  POD_LABEL_INFERENCE_TYPE,
   POD_LABEL_MODEL_ID,
   POD_LABEL_MODEL_PORTS,
   POD_LABEL_RECIPE_ID,
@@ -53,7 +54,8 @@ import { VMType } from '@shared/models/IPodman';
 import { RECIPE_START_ROUTE } from '../../registries/NavigationRegistry';
 import type { RpcExtension } from '@shared/messages/MessageProxy';
 import { TaskRunner } from '../TaskRunner';
-import { getInferenceType } from '../../utils/inferenceUtils';
+import { getInferenceType, getInferenceTypes, parseInferenceType } from '../../utils/inferenceUtils';
+import type { InferenceType } from '@shared/models/IInference';
 import { isApplicationOptionsWithModelInference, type ApplicationOptions } from '../../models/ApplicationOptions';
 
 export class ApplicationManager extends Publisher<ApplicationState[]> implements Disposable {
@@ -277,7 +279,7 @@ export class ApplicationManager extends Publisher<ApplicationState[]> implements
         errorMsg: err => `Something went wrong while creating pod: ${String(err)}`,
       },
       async ({ updateLabels }): Promise<PodInfo> => {
-        const podInfo = await this.createPod(options, components.images);
+        const podInfo = await this.createPod(options, components.images, components.inferenceServer?.type);
         updateLabels(labels => ({
           ...labels,
           'pod-id': podInfo.Id,
@@ -353,7 +355,16 @@ export class ApplicationManager extends Publisher<ApplicationState[]> implements
     );
   }
 
-  protected async createPod(options: ApplicationOptions, images: RecipeImage[]): Promise<PodInfo> {
+  /**
+   * @param options the options of the application
+   * @param images the images of the application
+   * @param backend the backend of the inference server used by the application, if any
+   */
+  protected async createPod(
+    options: ApplicationOptions,
+    images: RecipeImage[],
+    backend?: InferenceType,
+  ): Promise<PodInfo> {
     // find the exposed port of the sample app so we can open its ports on the new pod
     const sampleAppImageInfo = images.find(image => !image.modelService);
     if (!sampleAppImageInfo) {
@@ -403,6 +414,10 @@ export class ApplicationManager extends Publisher<ApplicationState[]> implements
       .map(port => portmappings.find(pm => `${pm.container_port}` === port)?.host_port);
     if (appPorts.length) {
       labels[POD_LABEL_APP_PORTS] = appPorts.join(',');
+    }
+    // keep track of the backend used, as a model may support several backends
+    if (backend) {
+      labels[POD_LABEL_INFERENCE_TYPE] = backend;
     }
     const { engineId, Id } = await this.podManager.createPod({
       provider: options.connection,
@@ -531,9 +546,22 @@ export class ApplicationManager extends Publisher<ApplicationState[]> implements
       appPorts,
       modelPorts,
       health: 'starting',
-      backend: getInferenceType(this.modelsManager.getModelsInfo().filter(m => m.id === modelId)),
+      backend: pod.Labels[POD_LABEL_INFERENCE_TYPE]
+        ? parseInferenceType(pod.Labels[POD_LABEL_INFERENCE_TYPE])
+        : this.getApplicationBackend(recipeId, modelId),
     };
     this.updateApplicationState(recipeId, modelId, state);
+  }
+
+  /**
+   * Return the backend of an application without inference server backend label (E.g. using a model service
+   * built from the recipe, or created before this label existed): the first backend of the model supported by the recipe
+   */
+  private getApplicationBackend(recipeId: string, modelId: string): InferenceType {
+    const models = this.modelsManager.getModelsInfo().filter(m => m.id === modelId);
+    const recipe = this.catalogManager.getRecipes().find(r => r.id === recipeId);
+    const backend = getInferenceTypes(models).find(backend => recipe?.backends?.includes(backend));
+    return backend ?? getInferenceType(models);
   }
 
   protected forgetPodById(podId: string): void {

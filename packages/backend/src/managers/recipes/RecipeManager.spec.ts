@@ -272,7 +272,11 @@ describe('buildRecipe with inference server', () => {
     ['second backend of the model matching', ['openvino'], ['llama-cpp', 'openvino'], true],
     ['no matching backend among several model backends', ['whisper-cpp'], ['llama-cpp', 'openvino'], false],
   ])('%s', async (_, recipeBackends, modelBackends, useInferenceServer) => {
-    vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue(inferenceServerMock);
+    // the existing server runs the preferred backend among the allowed ones
+    vi.mocked(inferenceManagerMock.findServerByModel).mockImplementation((_model, allowed) => ({
+      ...inferenceServerMock,
+      type: allowed?.[0] as InferenceType,
+    }));
 
     const manager = await getInitializedRecipeManager();
 
@@ -284,37 +288,106 @@ describe('buildRecipe with inference server', () => {
 
     if (useInferenceServer) {
       expect(inferenceManagerMock.findServerByModel).toHaveBeenCalled();
-      expect(result.inferenceServer).toBe(inferenceServerMock);
+      expect(result.inferenceServer?.container.containerId).toBe('inference-container');
     } else {
       expect(inferenceManagerMock.findServerByModel).not.toHaveBeenCalled();
       expect(result.inferenceServer).toBeUndefined();
     }
   });
 
-  test.each<[string, string[], string[], InferenceType]>([
-    ['first backend of the model', ['llama-cpp', 'openvino'], ['llama-cpp', 'openvino'], InferenceType.LLAMA_CPP],
+  test.each<[string, string[], string[], string[], InferenceType]>([
     [
-      'first backend of the model supported by the recipe',
+      'preferred backend of the model supported by the recipe',
+      ['llama-cpp'],
+      ['openvino', 'llama-cpp'],
+      ['llama-cpp'],
+      InferenceType.LLAMA_CPP,
+    ],
+    [
+      'second backend of the model supported by the recipe',
       ['openvino'],
       ['llama-cpp', 'openvino'],
+      ['openvino'],
       InferenceType.OPENVINO,
     ],
-  ])('inference server should be created with the %s', async (_, recipeBackends, modelBackends, expectedBackend) => {
-    vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue(undefined);
-    vi.mocked(inferenceManagerMock.createInferenceServer).mockResolvedValue('inference-container');
-    vi.mocked(inferenceManagerMock.get).mockReturnValue(inferenceServerMock);
+    [
+      'backends in common restricted to the preferred order of the model',
+      ['openvino', 'llama-cpp'],
+      ['llama-cpp', 'openvino'],
+      ['llama-cpp', 'openvino'],
+      InferenceType.LLAMA_CPP,
+    ],
+  ])(
+    'inference server should be created with the %s',
+    async (_, recipeBackends, modelBackends, expectedAllowed, expectedBackend) => {
+      vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue(undefined);
+      vi.mocked(inferenceManagerMock.getPreferredBackend).mockReturnValue(expectedBackend);
+      vi.mocked(inferenceManagerMock.createInferenceServer).mockResolvedValue('inference-container');
+      vi.mocked(inferenceManagerMock.get).mockReturnValue(inferenceServerMock);
+
+      const manager = await getInitializedRecipeManager();
+      const model = { ...modelInfoMock, backends: modelBackends };
+
+      const result = await manager.buildRecipe({
+        connection: connectionMock,
+        recipe: { ...recipeMock, backends: recipeBackends },
+        model,
+      });
+
+      expect(inferenceManagerMock.findServerByModel).toHaveBeenCalledWith(model, expectedAllowed);
+      expect(inferenceManagerMock.getPreferredBackend).toHaveBeenCalledWith([model], expectedAllowed);
+      expect(inferenceManagerMock.createInferenceServer).toHaveBeenCalledWith(
+        expect.objectContaining({ modelsInfo: [model], backend: expectedBackend }),
+      );
+      expect(result.inferenceServer).toBe(inferenceServerMock);
+    },
+  );
+
+  test('existing inference server running a backend not supported by the recipe should be rejected', async () => {
+    vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue({
+      ...inferenceServerMock,
+      type: InferenceType.OPENVINO,
+    });
+
+    const manager = await getInitializedRecipeManager();
+
+    await expect(
+      manager.buildRecipe({
+        connection: connectionMock,
+        recipe: { ...recipeMock, backends: ['llama-cpp'] },
+        model: { ...modelInfoMock, backends: ['openvino', 'llama-cpp'] },
+      }),
+    ).rejects.toThrow('the model Model is already served by an inference server running openvino');
+
+    expect(inferenceManagerMock.createInferenceServer).not.toHaveBeenCalled();
+    expect(inferenceManagerMock.startInferenceServer).not.toHaveBeenCalled();
+    expect(builderManagerMock.build).not.toHaveBeenCalled();
+    expect(taskRegistryMock.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Starting Inference server',
+        state: 'error',
+        error: expect.stringContaining('already served by an inference server running openvino'),
+      }),
+    );
+  });
+
+  test('stopped inference server running a backend supported by the recipe should be started and reused', async () => {
+    vi.mocked(inferenceManagerMock.findServerByModel).mockReturnValue({
+      ...inferenceServerMock,
+      status: 'stopped',
+      type: InferenceType.LLAMA_CPP,
+    });
 
     const manager = await getInitializedRecipeManager();
 
     const result = await manager.buildRecipe({
       connection: connectionMock,
-      recipe: { ...recipeMock, backends: recipeBackends },
-      model: { ...modelInfoMock, backends: modelBackends },
+      recipe: { ...recipeMock, backends: ['llama-cpp'] },
+      model: { ...modelInfoMock, backends: ['openvino', 'llama-cpp'] },
     });
 
-    expect(inferenceManagerMock.createInferenceServer).toHaveBeenCalledWith(
-      expect.objectContaining({ backend: expectedBackend }),
-    );
-    expect(result.inferenceServer).toBe(inferenceServerMock);
+    expect(inferenceManagerMock.createInferenceServer).not.toHaveBeenCalled();
+    expect(inferenceManagerMock.startInferenceServer).toHaveBeenCalledWith('inference-container');
+    expect(result.inferenceServer?.type).toBe(InferenceType.LLAMA_CPP);
   });
 });

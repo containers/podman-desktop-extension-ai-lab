@@ -23,6 +23,8 @@ export const POD_LABEL_RECIPE_ID = 'ai-lab-recipe-id';
 export const POD_LABEL_MODEL_ID = 'ai-lab-model-id';
 export const POD_LABEL_MODEL_PORTS = 'ai-lab-model-ports';
 export const POD_LABEL_APP_PORTS = 'ai-lab-application-ports';
+// the backend of the inference server used by the application, as a model may support several backends
+export const POD_LABEL_INFERENCE_TYPE = 'ai-lab-inference-type';
 
 // image labels
 export const IMAGE_LABEL_RECIPE_ID = 'ai-lab-recipe-id';

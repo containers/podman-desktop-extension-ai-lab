@@ -17,13 +17,15 @@
  ***********************************************************************/
 
 import type { Readable } from 'svelte/store';
-import { readable } from 'svelte/store';
+import { derived, readable } from 'svelte/store';
 import { MSG_CONVERSATIONS_UPDATE } from '@shared/Messages';
 import { rpcBrowser, studioClient } from '/@/utils/client';
 import type { Conversation } from '@shared/models/IPlaygroundMessage';
 import type { ModelInfo } from '@shared/models/IModelInfo';
-import type { InferenceType } from '@shared/models/IInference';
+import type { InferenceServer, InferenceType } from '@shared/models/IInference';
 import { toInferenceType } from '@shared/models/IInference';
+import { modelsInfo } from '/@/stores/modelsInfo';
+import { inferenceServers } from '/@/stores/inferenceServers';
 
 export interface ConversationWithBackend extends Conversation {
   backend: InferenceType;
@@ -31,15 +33,15 @@ export interface ConversationWithBackend extends Conversation {
 
 // RPCReadable cannot be used here, as it is doing some debouncing, and we want
 // to get the conversation as soon as the tokens arrive here, instead getting them by packets
-export const conversations: Readable<ConversationWithBackend[]> = readable<ConversationWithBackend[]>([], set => {
+const rawConversations: Readable<Conversation[]> = readable<Conversation[]>([], set => {
   const sub = rpcBrowser.subscribe(MSG_CONVERSATIONS_UPDATE, conversations => {
-    setWithBackend(set, conversations);
+    set(conversations);
   });
   // Initialize the store manually
   studioClient
     .getPlaygroundConversations()
     .then(state => {
-      setWithBackend(set, state);
+      set(state);
     })
     .catch((err: unknown) => console.error(`Error getting playground conversations:`, err));
   return () => {
@@ -47,24 +49,23 @@ export const conversations: Readable<ConversationWithBackend[]> = readable<Conve
   };
 });
 
-function setWithBackend(set: (value: ConversationWithBackend[]) => void, conversations: Conversation[]): void {
-  studioClient
-    .getModelsInfo()
-    .then(modelsInfo => {
-      const conversationsWithBackend: ConversationWithBackend[] = conversations.map(conversation => ({
-        ...conversation,
-        backend: getModelPreferredBackend(modelsInfo, conversation.modelId),
-      }));
-      set(conversationsWithBackend);
-    })
-    .catch((err: unknown) => {
-      console.error('error getting models info', String(err));
-    });
-}
+// The backend is derived from the models and the inference servers stores (which are cached), instead of
+// being fetched on each conversation update: a conversation is updated for every token received, and
+// the backend must be refreshed when the inference servers change.
+export const conversations: Readable<ConversationWithBackend[]> = derived(
+  [rawConversations, modelsInfo, inferenceServers],
+  ([$conversations, $modelsInfo, $inferenceServers]) =>
+    $conversations.map(conversation => ({
+      ...conversation,
+      backend: getModelBackend($modelsInfo, $inferenceServers, conversation.modelId),
+    })),
+);
 
-// default to the first backend of the model: no model declares several backends yet,
-// this is subject to change once a proper backend selection is implemented
-function getModelPreferredBackend(modelsInfo: ModelInfo[], modelId: string): InferenceType {
+// a model may support several backends: use the one of the inference server serving the model,
+// or the preferred backend of the model
+function getModelBackend(modelsInfo: ModelInfo[], servers: InferenceServer[], modelId: string): InferenceType {
+  const server = servers.find(server => server.models.some(model => model.id === modelId));
+  if (server) return server.type;
   const backend = modelsInfo.find(modelInfo => modelInfo.id === modelId)?.backends?.[0];
   return toInferenceType(backend);
 }

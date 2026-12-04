@@ -16,41 +16,25 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { get, type Writable } from 'svelte/store';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { get, type Subscriber } from 'svelte/store';
 import type { Conversation } from '@shared/models/IPlaygroundMessage';
 import type { ModelInfo } from '@shared/models/IModelInfo';
 import { type InferenceServer, InferenceType } from '@shared/models/IInference';
+import type { Listener } from '@shared/messages/MessageProxy';
 import { conversations } from './conversations';
 import { modelsInfo } from '/@/stores/modelsInfo';
 import { inferenceServers } from '/@/stores/inferenceServers';
-
-const mocks = vi.hoisted(() => ({
-  getPlaygroundConversations: vi.fn(),
-  getModelsInfo: vi.fn(),
-  getInferenceServers: vi.fn(),
-  subscribe: vi.fn(),
-  unsubscribe: vi.fn(),
-}));
+import { rpcBrowser, studioClient } from '/@/utils/client';
 
 vi.mock('/@/utils/client', () => ({
-  rpcBrowser: { subscribe: mocks.subscribe },
-  studioClient: {
-    getPlaygroundConversations: mocks.getPlaygroundConversations,
-    getModelsInfo: mocks.getModelsInfo,
-    getInferenceServers: mocks.getInferenceServers,
-  },
+  rpcBrowser: { subscribe: vi.fn() },
+  studioClient: { getPlaygroundConversations: vi.fn(), getModelsInfo: vi.fn(), getInferenceServers: vi.fn() },
 }));
 
 // the models and the inference servers are cached in their own stores
-vi.mock('/@/stores/modelsInfo', async () => {
-  const { writable } = await import('svelte/store');
-  return { modelsInfo: writable([]) };
-});
-vi.mock('/@/stores/inferenceServers', async () => {
-  const { writable } = await import('svelte/store');
-  return { inferenceServers: writable([]) };
-});
+vi.mock('/@/stores/modelsInfo');
+vi.mock('/@/stores/inferenceServers');
 
 const model: ModelInfo = {
   id: 'model-1',
@@ -67,43 +51,43 @@ const conversation: Conversation = {
   usage: { completion_tokens: 0, prompt_tokens: 0 },
 };
 
-const server = {
+const server: InferenceServer = {
   container: { containerId: 'container-1', engineId: 'engine-1' },
   models: [model],
   status: 'running',
   type: InferenceType.LLAMA_CPP,
   connection: { port: 8888 },
   labels: {},
-} as unknown as InferenceServer;
+};
 
+const unsubscribeMock = vi.fn();
 let unsubscribe: (() => void) | undefined;
-let modelsInfoStore: Writable<ModelInfo[]>;
-let inferenceServersStore: Writable<InferenceServer[]>;
-let onConversationsUpdate: (conversations: Conversation[]) => void;
+let onConversationsUpdate: Listener<unknown>;
+let updateInferenceServers: Subscriber<InferenceServer[]>;
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  modelsInfoStore = modelsInfo as Writable<ModelInfo[]>;
-  inferenceServersStore = inferenceServers as Writable<InferenceServer[]>;
-  modelsInfoStore.set([model]);
-  inferenceServersStore.set([]);
-  mocks.getPlaygroundConversations.mockResolvedValue([conversation]);
-  mocks.getModelsInfo.mockResolvedValue([model]);
-  mocks.getInferenceServers.mockResolvedValue([]);
-  mocks.subscribe.mockImplementation((_channel, listener) => {
+  vi.resetAllMocks();
+  vi.mocked(studioClient.getPlaygroundConversations).mockResolvedValue([conversation]);
+  vi.mocked(rpcBrowser.subscribe).mockImplementation((_channel, listener) => {
     onConversationsUpdate = listener;
-    return { unsubscribe: mocks.unsubscribe };
+    return { unsubscribe: unsubscribeMock };
+  });
+  vi.mocked(modelsInfo.subscribe).mockImplementation(run => {
+    run([model]);
+    return (): void => {};
+  });
+  vi.mocked(inferenceServers.subscribe).mockImplementation(run => {
+    updateInferenceServers = run;
+    run([]);
+    return (): void => {};
   });
   // keep the store started, as the pages do
   unsubscribe = conversations.subscribe(() => {});
-});
-
-afterEach(() => {
-  unsubscribe?.();
+  onTestFinished(() => unsubscribe?.());
 });
 
 test('backend should be the one of the inference server serving the model', async () => {
-  inferenceServersStore.set([server]);
+  updateInferenceServers([server]);
   await vi.waitFor(() => expect(get(conversations)).toHaveLength(1));
 
   expect(get(conversations)[0].backend).toBe(InferenceType.LLAMA_CPP);
@@ -116,7 +100,7 @@ test('backend should default to the first backend of the model without inference
 });
 
 test('backend should be none for an unknown model', async () => {
-  mocks.getPlaygroundConversations.mockResolvedValue([{ ...conversation, modelId: 'unknown' }]);
+  vi.mocked(studioClient.getPlaygroundConversations).mockResolvedValue([{ ...conversation, modelId: 'unknown' }]);
   unsubscribe?.();
   unsubscribe = conversations.subscribe(() => {});
 
@@ -128,16 +112,16 @@ test('backend should be refreshed when the inference servers change, without con
   await vi.waitFor(() => expect(get(conversations)).toHaveLength(1));
   expect(get(conversations)[0].backend).toBe(InferenceType.OPENVINO);
 
-  inferenceServersStore.set([server]);
+  updateInferenceServers([server]);
   expect(get(conversations)[0].backend).toBe(InferenceType.LLAMA_CPP);
 
-  inferenceServersStore.set([]);
+  updateInferenceServers([]);
   expect(get(conversations)[0].backend).toBe(InferenceType.OPENVINO);
 });
 
 test('conversation updates should not call the backend RPC methods', async () => {
   await vi.waitFor(() => expect(get(conversations)).toHaveLength(1));
-  vi.clearAllMocks();
+  vi.mocked(studioClient.getPlaygroundConversations).mockClear();
 
   // a conversation is updated for every token received
   for (let i = 0; i < 20; i++) {
@@ -145,9 +129,9 @@ test('conversation updates should not call the backend RPC methods', async () =>
   }
 
   expect(get(conversations)[0].name).toBe('Playground 19');
-  expect(mocks.getModelsInfo).not.toHaveBeenCalled();
-  expect(mocks.getInferenceServers).not.toHaveBeenCalled();
-  expect(mocks.getPlaygroundConversations).not.toHaveBeenCalled();
+  expect(studioClient.getModelsInfo).not.toHaveBeenCalled();
+  expect(studioClient.getInferenceServers).not.toHaveBeenCalled();
+  expect(studioClient.getPlaygroundConversations).not.toHaveBeenCalled();
 });
 
 test('conversation updates should be reflected immediately', async () => {
@@ -162,5 +146,5 @@ test('the subscription to the conversation updates should be released', () => {
   unsubscribe?.();
   unsubscribe = undefined;
 
-  expect(mocks.unsubscribe).toHaveBeenCalled();
+  expect(unsubscribeMock).toHaveBeenCalled();
 });

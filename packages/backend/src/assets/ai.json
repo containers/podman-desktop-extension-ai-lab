@@ -338,7 +338,7 @@
       "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/13fb94bfda8c8cf22497dc57b78f391a9acb426a/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
       "memory": 4683073536,
       "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
-      "backend": "llama-cpp"
+      "backends": ["llama-cpp", "openvino"]
     },
     {
       "id": "hf.unsloth.deepseek-r1-0528-qwen3-8b-GGUF",
@@ -464,7 +464,7 @@
         "jinja": "true"
       },
       "sha256": "6c02683809a8dc4eb05c78d44bc63bcd707703b078998fa58829c858ab337bb0",
-      "backend": "llama-cpp"
+      "backends": ["llama-cpp", "openvino"]
     },
     {
       "id": "hf.ggerganov.whisper.cpp",
@@ -545,7 +545,7 @@
         "jinja": "true"
       },
       "sha256": "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19",
-      "backend": "llama-cpp"
+      "backends": ["llama-cpp", "openvino"]
     }
   ],
   "categories": [

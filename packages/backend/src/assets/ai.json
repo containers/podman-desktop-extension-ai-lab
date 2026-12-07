@@ -546,6 +546,20 @@
       },
       "sha256": "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19",
       "backends": ["llama-cpp", "openvino"]
+    },
+    {
+      "id": "hf.bartowski.llama-3.2-3b-instruct-GGUF",
+      "name": "meta-llama/Llama-3.2-3B-Instruct (bartowski quantization)",
+      "description": "# Llama 3.2 3B Instruct\n\nThe Meta Llama 3.2 collection of multilingual large language models (LLMs) is a collection of pretrained and instruction-tuned generative models in 1B and 3B sizes (text in/text out). The Llama 3.2 instruction-tuned text only models are optimized for multilingual dialogue use cases, including agentic retrieval and summarization tasks.\n\nThis is the Q4_K_M GGUF quantization by [bartowski](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF), which is listed as a [validated model of the llama.cpp OpenVINO backend](https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md) on CPU, GPU and NPU.\n\n## Model Information\n\n- **Model Developer:** Meta\n- **Model Architecture:** Llama 3.2 is an auto-regressive language model that uses an optimized transformer architecture. The tuned versions use supervised fine-tuning (SFT) and reinforcement learning with human feedback (RLHF) to align with human preferences for helpfulness and safety.\n- **Supported Languages:** English, German, French, Italian, Portuguese, Hindi, Spanish, and Thai are officially supported. Llama 3.2 has been trained on a broader collection of languages than these 8 supported languages.\n- **Context Length:** 128k\n- **Model Release Date:** Sept 25, 2024\n- **License:** Use of Llama 3.2 is governed by the [Llama 3.2 Community License](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE) (a custom, commercial license agreement).\n\n## Intended Use\n\nLlama 3.2 is intended for commercial and research use in multiple languages. Instruction tuned text only models are intended for assistant-like chat and agentic applications like knowledge retrieval and summarization, mobile AI powered writing assistants and query and prompt rewriting.\n\n## Resources\n\n- [Original model](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct)\n- [GGUF quantizations](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF)\n- [Llama 3.2 Acceptable Use Policy](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md)",
+      "registry": "Hugging Face",
+      "license": "Llama 3.2 Community License",
+      "url": "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/5ab33fa94d1d04e903623ae72c95d1696f09f9e8/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "memory": 2019377696,
+      "properties": {
+        "jinja": "true"
+      },
+      "sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff",
+      "backends": ["openvino", "llama-cpp"]
     }
   ],
   "categories": [

@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 import type { ContainerCreateOptions, ContainerProviderConnection, ImageInfo, MountConfig } from '@podman-desktop/api';
-import type { InferenceServerConfig } from '@shared/models/InferenceServerConfig';
+import { type InferenceServerConfig, LLAMA_CPP_DEFAULT_CTX_SIZE } from '@shared/models/InferenceServerConfig';
 import { InferenceProvider } from './InferenceProvider';
 import { getModelPropertiesForEnvironment, getMountPath } from '../../utils/modelsUtils';
 import { DISABLE_SELINUX_LABEL_SECURITY_OPTION } from '../../utils/utils';
@@ -121,11 +121,15 @@ export class OpenVINO extends InferenceProvider {
     labels['docs'] = aiLabDocsLink;
     labels['api'] = `http://localhost:${config.port}/v1`;
 
+    // stored in a label as the value is fixed at creation and the server is restored from the container
+    const ctxSize = config.ctxSize ?? LLAMA_CPP_DEFAULT_CTX_SIZE;
+    labels['ctx-size'] = `${ctxSize}`;
+
     return {
       Image: imageInfo.Id,
       Detach: true,
       Entrypoint: '/bin/sh',
-      Cmd: ['-c', 'llama-server --model "$MODEL_PATH" --host $HOST --port $PORT'],
+      Cmd: ['-c', `llama-server --model "$MODEL_PATH" --host $HOST --port $PORT --ctx-size ${ctxSize}`],
       User: user,
       ExposedPorts: { [`${config.port}`]: {} },
       HostConfig: {

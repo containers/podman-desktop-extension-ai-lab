@@ -180,6 +180,7 @@ describe('perform', () => {
         [LABEL_INFERENCE_SERVER]: `["${DummyModel.id}"]`,
         api: 'http://localhost:8888/v1',
         docs: 'http://localhost:10434/api-docs/8888',
+        'ctx-size': '4096',
       },
       models: [DummyModel],
       status: 'running',
@@ -191,7 +192,7 @@ describe('perform', () => {
 
     expect(containerEngine.createContainer).toHaveBeenCalledWith(DummyImageInfo.engineId, {
       Entrypoint: '/bin/sh',
-      Cmd: ['-c', 'llama-server --model "$MODEL_PATH" --host $HOST --port $PORT'],
+      Cmd: ['-c', 'llama-server --model "$MODEL_PATH" --host $HOST --port $PORT --ctx-size 4096'],
       Detach: true,
       Env: ['MODEL_PATH=/models/dummy-model.gguf', 'HOST=0.0.0.0', 'PORT=8000', 'GGML_OPENVINO_DEVICE=CPU'],
       ExposedPorts: {
@@ -226,9 +227,32 @@ describe('perform', () => {
         [LABEL_INFERENCE_SERVER]: `["${DummyModel.id}"]`,
         api: 'http://localhost:8888/v1',
         docs: 'http://localhost:10434/api-docs/8888',
+        'ctx-size': '4096',
       },
       User: undefined,
     });
+  });
+
+  test('configured ctxSize should be passed to llama-server and stored in a label', async () => {
+    const provider = new OpenVINO(taskRegistry, podmanConnection, modelsManager, configurationRegistry);
+
+    const server = await provider.perform({
+      port: 8888,
+      image: undefined,
+      labels: {},
+      modelsInfo: [DummyModel],
+      connection: undefined,
+      ctxSize: 32768,
+    });
+
+    expect(server.labels['ctx-size']).toBe('32768');
+    expect(containerEngine.createContainer).toHaveBeenCalledWith(
+      DummyImageInfo.engineId,
+      expect.objectContaining({
+        Cmd: ['-c', 'llama-server --model "$MODEL_PATH" --host $HOST --port $PORT --ctx-size 32768'],
+        Labels: expect.objectContaining({ 'ctx-size': '32768' }),
+      }),
+    );
   });
 
   test('experimental GPU enabled on WSL should set GPU env vars and mount WSL libs', async () => {

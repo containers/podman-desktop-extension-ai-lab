@@ -128,7 +128,7 @@ export class OpenVINO extends InferenceProvider {
     return {
       Image: imageInfo.Id,
       Detach: true,
-      Entrypoint: '/bin/sh',
+      Entrypoint: ['/bin/sh'],
       Cmd: ['-c', `llama-server --model "$MODEL_PATH" --host $HOST --port $PORT --ctx-size ${ctxSize}`],
       User: user,
       ExposedPorts: { [`${config.port}`]: {} },

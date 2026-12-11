@@ -191,7 +191,7 @@ describe('perform', () => {
     });
 
     expect(containerEngine.createContainer).toHaveBeenCalledWith(DummyImageInfo.engineId, {
-      Entrypoint: '/bin/sh',
+      Entrypoint: ['/bin/sh'],
       Cmd: ['-c', 'llama-server --model "$MODEL_PATH" --host $HOST --port $PORT --ctx-size 4096'],
       Detach: true,
       Env: ['MODEL_PATH=/models/dummy-model.gguf', 'HOST=0.0.0.0', 'PORT=8000', 'GGML_OPENVINO_DEVICE=CPU'],

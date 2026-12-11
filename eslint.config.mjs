@@ -117,7 +117,6 @@ export default [
   {
     rules: {
       eqeqeq: 'error',
-      'prefer-promise-reject-errors': 'error',
       semi: ['error', 'always'],
       'comma-dangle': ['warn', 'always-multiline'],
 

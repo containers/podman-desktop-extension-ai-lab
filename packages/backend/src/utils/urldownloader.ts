@@ -114,7 +114,7 @@ export class URLDownloader extends Downloader {
       checkSum = crypto.createHash('sha256');
     }
 
-    https.get(url, { signal: this.abortSignal }, resp => {
+    const request = https.get(url, { signal: this.abortSignal }, resp => {
       // Determine the total size
       if (resp.headers.location) {
         const redirect = this.getRedirect(url, resp.headers.location);
@@ -199,6 +199,12 @@ export class URLDownloader extends Downloader {
             callback({ error: `Something went wrong while trying to rename downloaded file: ${String(err)}.` });
           });
       });
+    });
+
+    // A request that fails before any response (DNS, connection refused, reset, abort) emits 'error' on the
+    // request. Without a listener it is an unhandled error event and the download promise never settles.
+    request.on('error', (err: Error) => {
+      callback({ error: err.message });
     });
   }
 }

@@ -97,11 +97,7 @@ vi.mock('/@/stores/modelsInfo', async () => {
   };
 });
 
-vi.mock(import('/@/stores/inferenceServers'), async () => {
-  return {
-    inferenceServers: writable<InferenceServer[]>([]),
-  };
-});
+vi.mock(import('/@/stores/inferenceServers'));
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();

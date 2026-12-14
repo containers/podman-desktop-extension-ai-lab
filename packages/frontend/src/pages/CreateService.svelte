@@ -18,6 +18,8 @@ import { containerProviderConnections } from '/@/stores/containerProviderConnect
 import ContainerProviderConnectionSelect from '/@/lib/select/ContainerProviderConnectionSelect.svelte';
 import ContainerConnectionWrapper from '/@/lib/notification/ContainerConnectionWrapper.svelte';
 import TrackedTasks from '/@/lib/progress/TrackedTasks.svelte';
+import ModelRuntimeSelect from '/@/lib/select/ModelRuntimeSelect.svelte';
+import type { InferenceType } from '@shared/models/IInference';
 
 interface Props {
   // The tracking id is a unique identifier provided by the
@@ -27,9 +29,10 @@ interface Props {
 
 let { trackingId }: Props = $props();
 
-// List of the models available locally exlude models with none backend, defaulting to the first backend of the model:
-// no model declares several backends yet, this is subject to change once a proper backend selection is implemented
-let localModels: ModelInfo[] = $derived($modelsInfo.filter(model => model.file && model.backends?.[0] !== 'none'));
+// List of the models available locally exlude models with none backend
+let localModels: ModelInfo[] = $derived(
+  $modelsInfo.filter(model => model.file && (!model.backends || model.backends.some(backend => backend !== 'none'))),
+);
 
 // The container provider connection to use
 let containerProviderConnection: ContainerProviderConnectionInfo | undefined = $state(undefined);
@@ -50,6 +53,8 @@ let ctxSizeError: string | undefined = $state(undefined);
 // be configured for the models declaring it.
 let maxCtxSize: number | undefined = $state(undefined);
 let supportsCtxSize: boolean = $derived(maxCtxSize !== undefined);
+// The runtime used to run the model, when the model supports several runtimes
+let backend: InferenceType | undefined = $state(undefined);
 // If the creation of a new inference service fail
 let errorMsg: string | undefined = $state(undefined);
 // The containerId will be included in the tasks when the creation
@@ -117,6 +122,7 @@ const submit = async (): Promise<void> => {
       port: $state.snapshot(containerPort),
       connection: $state.snapshot(containerProviderConnection),
       ctxSize: supportsCtxSize ? $state.snapshot(ctxSize) : undefined,
+      backend: $state.snapshot(backend),
     });
     router.location.query.set('trackingId', trackingId);
   } catch (err: unknown) {
@@ -242,6 +248,8 @@ export function goToUpPage(): void {
               </div>
             </div>
           {/if}
+          <!-- inference runtime input, when the model supports several runtimes -->
+          <ModelRuntimeSelect model={model} bind:value={backend} disabled={loading} />
           <!-- container port input -->
           <label for="containerPort" class="pt-4 block mb-2 font-bold text-[var(--pd-content-card-header-text)]">
             Container port

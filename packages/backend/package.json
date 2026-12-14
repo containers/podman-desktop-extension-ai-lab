@@ -94,13 +94,13 @@
     }
   },
   "scripts": {
-    "generate": "npx openapi-typescript ../../api/openapi.yaml -o src-generated/openapi.ts",
+    "generate": "pnpm exec openapi-typescript ../../api/openapi.yaml -o src-generated/openapi.ts",
     "build": "pnpm run generate && vite build",
     "test": "vitest run --coverage",
     "test:watch": "vitest watch --coverage",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "format:fix": "prettier --write \"src/**/*.ts\"",
-    "watch": "pnpm run generate && npx vite --mode development build -w",
+    "watch": "pnpm run generate && pnpm exec vite --mode development build -w",
     "typecheck": "pnpm run generate && tsc --noEmit"
   },
   "dependencies": {

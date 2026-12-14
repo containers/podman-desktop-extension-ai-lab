@@ -3,8 +3,8 @@
   "version": "1.10.0-next",
   "description": "Podman Desktop AI Lab extension Playwright E2E tests",
   "scripts": {
-    "test:e2e": "xvfb-maybe --auto-servernum --server-args='-screen 0 1280x960x24' -- npx playwright test src/",
-    "test:e2e:smoke": "xvfb-maybe --auto-servernum --server-args='-screen 0 1280x960x24' -- npx playwright test src/ -g @smoke"
+    "test:e2e": "xvfb-maybe --auto-servernum --server-args='-screen 0 1280x960x24' -- pnpm exec playwright test src/",
+    "test:e2e:smoke": "xvfb-maybe --auto-servernum --server-args='-screen 0 1280x960x24' -- pnpm exec playwright test src/ -g @smoke"
   },
   "author": "Red Hat",
   "license": "Apache-2.0",

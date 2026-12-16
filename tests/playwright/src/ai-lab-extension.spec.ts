@@ -434,15 +434,12 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
       });
 
       // Images are kept: the recipe tests below reuse the same inference image.
-      test.afterAll(
-        `Ensure cleanup of "${playgroundModel}" and related services`,
-        async ({ runner, page, navigationBar }) => {
-          test.setTimeout(180_000);
-          aiLabPage = await reopenAILabDashboard(runner, page, navigationBar);
-          await cleanupServices();
-          await deleteAllModels();
-        },
-      );
+      // The webview is still open here, so the cleanup helpers can use it directly.
+      test.afterAll(`Ensure cleanup of "${playgroundModel}" and related services`, async () => {
+        test.setTimeout(180_000);
+        await cleanupServices();
+        await deleteAllModels();
+      });
     });
   });
 

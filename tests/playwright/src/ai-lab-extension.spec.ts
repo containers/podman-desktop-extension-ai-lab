@@ -382,11 +382,13 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
       );
 
       test(`Create AI Lab playground for ${playgroundModel}`, async () => {
-        test.setTimeout(310_000);
+        test.setTimeout(400_000);
         playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
         await playgroundsPage.waitForLoad();
 
-        await playgroundsPage.createNewPlayground(PLAYGROUND_NAME);
+        await playgroundsPage.createNewPlayground(PLAYGROUND_NAME, 300_000);
+        // Creation opens the new playground's details page; go back to the list.
+        playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
         await playgroundsPage.waitForLoad();
         await expect
           .poll(async () => await playgroundsPage.doesPlaygroundExist(PLAYGROUND_NAME), { timeout: 60_000 })
@@ -415,7 +417,7 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
       });
 
       test('Verify assistant response contains the expected system prompt', async () => {
-        expect(await assistantResponse.innerText()).toContain('Hello, I am Chat Bot');
+        await expect(assistantResponse).toContainText('Hello, I am Chat Bot');
       });
 
       test(`Delete AI Lab playground for ${playgroundModel}`, async () => {

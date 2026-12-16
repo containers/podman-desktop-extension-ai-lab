@@ -127,7 +127,7 @@
     "@ai-sdk/provider": "^4.0.40",
     "@ai-sdk/provider-utils": "^5.0.92",
     "@podman-desktop/api": "^1.30.5",
-    "@rollup/plugin-replace": "^6.0.3",
+    "@rollup/plugin-replace": "^6.1.0",
     "@types/express": "^5.0.6",
     "@types/js-yaml": "^4.0.9",
     "@types/mustache": "^4.2.6",

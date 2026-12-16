@@ -411,7 +411,7 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
         test.setTimeout(100_000);
         await playgroundDetailsPage.defineSystemPrompt(SYSTEM_PROMPT);
         await playgroundDetailsPage.submitUserInput('Hello');
-        // Get the first assistant response
+        // Get the first assistant response; getAssistantResponse waits until the response is complete
         assistantResponse = await playgroundDetailsPage.getAssistantResponse(0);
         await expect(assistantResponse).toBeVisible();
       });

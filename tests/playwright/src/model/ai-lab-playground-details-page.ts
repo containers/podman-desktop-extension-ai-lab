@@ -36,7 +36,6 @@ export class AILabPlaygroundDetailsPage extends AILabBasePage {
   readonly editSystemPromptButtonLocator: Locator;
   readonly promptTextAreaLocator: Locator;
   readonly sendPromptButton: Locator;
-  readonly stopPromptButton: Locator;
 
   constructor(page: Page, webview: Page, playgroundName: string) {
     super(page, webview, playgroundName);
@@ -56,7 +55,6 @@ export class AILabPlaygroundDetailsPage extends AILabBasePage {
     });
     this.promptTextAreaLocator = this.webview.getByLabel('prompt', { exact: true });
     this.sendPromptButton = this.webview.getByRole('button', { name: 'Send prompt' });
-    this.stopPromptButton = this.webview.getByRole('button', { name: 'Stop' });
   }
 
   async waitForLoad(): Promise<void> {
@@ -91,12 +89,10 @@ export class AILabPlaygroundDetailsPage extends AILabBasePage {
   }
 
   async getAssistantResponse(index: number): Promise<Locator> {
-    // While the response is being generated the Send prompt button is replaced by a
-    // Stop button. Waiting for the Send prompt button to come back means the
-    // returned response is complete. Note: "Loading Send prompt" also matches the
-    // sendPromptButton locator, hence waiting for the Stop button first.
-    await playExpect(this.stopPromptButton).toBeVisible({ timeout: 30_000 });
-    await playExpect(this.sendPromptButton).toBeVisible({ timeout: 100_000 });
+    // The prompt input is disabled while the response is being generated and enabled
+    // again once it is complete, so waiting for it to be enabled means the returned
+    // response is complete.
+    await playExpect(this.promptTextAreaLocator).toBeEnabled({ timeout: 100_000 });
     const assistantResponse = this.conversationSectionLocator.getByLabel('Assistant message').nth(index);
     await playExpect(assistantResponse).toBeVisible();
     return assistantResponse;

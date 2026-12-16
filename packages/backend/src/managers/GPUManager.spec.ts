@@ -17,9 +17,10 @@
  ***********************************************************************/
 import { expect, test, vi, beforeEach } from 'vitest';
 import { GPUManager } from './GPUManager';
-import { graphics, type Systeminformation } from 'systeminformation';
+import { graphics } from 'systeminformation';
 import { GPUVendor } from '@shared/models/IGPUInfo';
 import type { RpcExtension } from '@shared/messages/MessageProxy';
+import type { GpuData } from 'systeminformation/common/types';
 
 vi.mock('../utils/inferenceUtils', () => ({
   getProviderContainerConnection: vi.fn(),
@@ -61,7 +62,7 @@ test('intel controller should return intel vendor', async () => {
         vendor: 'Intel Corporation',
         model: 'intel model',
         vram: 1024,
-      } as unknown as Systeminformation.GraphicsControllerData,
+      } as unknown as GpuData,
     ],
     displays: [],
   });
@@ -83,7 +84,7 @@ test('NVIDIA controller should return intel vendor', async () => {
         vendor: 'NVIDIA',
         model: 'NVIDIA GeForce GTX 1060 6GB',
         vram: 6144,
-      } as unknown as Systeminformation.GraphicsControllerData,
+      } as unknown as GpuData,
     ],
     displays: [],
   });
@@ -105,7 +106,7 @@ test('NVIDIA controller can have vendor "NVIDIA Corporation"', async () => {
         vendor: 'NVIDIA Corporation',
         model: 'NVIDIA GeForce GTX 1060 6GB',
         vram: 6144,
-      } as unknown as Systeminformation.GraphicsControllerData,
+      } as unknown as GpuData,
     ],
     displays: [],
   });

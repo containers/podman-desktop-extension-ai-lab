@@ -351,13 +351,103 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
 
   //todo: implement model service tests for appropriate models https://github.com/containers/podman-desktop-extension-ai-lab/issues/3844
 
-  AI_APP_MODEL_AND_NAMES.forEach((appNames, appModel) => {
+  /*
+   * Playground tests download their own model so they do not depend on which model
+   * the catalog recommends first for the recipes below.
+   */
+  PLAYGROUND_TEST_MODELS.forEach(playgroundModel => {
     /* eslint-disable sonarjs/no-nested-functions */
-    test.describe.serial(`Model download, Playground, AI App tests for ${appModel}`, { tag: '@smoke' }, () => {
-      let catalogPage: AILabCatalogPage;
+    test.describe.serial(`Playground tests for ${playgroundModel}`, { tag: '@smoke' }, () => {
       let playgroundsPage: AILabPlaygroundsPage;
       let playgroundDetailsPage: AILabPlaygroundDetailsPage;
       let assistantResponse: Locator;
+
+      test.beforeAll(
+        `Download model ${playgroundModel} via AI Lab Catalog`,
+        async ({ runner, page, navigationBar }) => {
+          test.setTimeout(620_000);
+          aiLabPage = await reopenAILabDashboard(runner, page, navigationBar);
+          await aiLabPage.navigationBar.waitForLoad();
+
+          const catalogPage = await aiLabPage.navigationBar.openCatalog();
+          await catalogPage.waitForLoad();
+
+          if (!(await catalogPage.isModelDownloaded(playgroundModel))) {
+            await catalogPage.downloadModel(playgroundModel);
+          }
+          await expect
+            .poll(async () => await waitForCatalogModel(playgroundModel), { timeout: 600_000, intervals: [5_000] })
+            .toBeTruthy();
+        },
+      );
+
+      test(`Create AI Lab playground for ${playgroundModel}`, async () => {
+        test.setTimeout(310_000);
+        playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
+        await playgroundsPage.waitForLoad();
+
+        await playgroundsPage.createNewPlayground(PLAYGROUND_NAME);
+        await playgroundsPage.waitForLoad();
+        await expect
+          .poll(async () => await playgroundsPage.doesPlaygroundExist(PLAYGROUND_NAME), { timeout: 60_000 })
+          .toBeTruthy();
+        expect(playgroundsPage).toBeDefined();
+      });
+
+      test(`Go to AI Lab playground details for ${playgroundModel}`, async () => {
+        playgroundDetailsPage = await playgroundsPage.goToPlaygroundDetails(PLAYGROUND_NAME);
+        await playgroundDetailsPage.waitForLoad();
+
+        await expect(playgroundDetailsPage.conversationSectionLocator).toBeVisible();
+        await expect(playgroundDetailsPage.temperatureSliderLocator).toBeVisible();
+        await expect(playgroundDetailsPage.maxTokensSliderLocator).toBeVisible();
+        await expect(playgroundDetailsPage.topPSliderLocator).toBeVisible();
+        await expect(playgroundDetailsPage.deletePlaygroundButton).toBeEnabled();
+      });
+
+      test('Set system prompt, submit user input, and verify assistant response is visible', async () => {
+        test.setTimeout(100_000);
+        await playgroundDetailsPage.defineSystemPrompt(SYSTEM_PROMPT);
+        await playgroundDetailsPage.submitUserInput('Hello');
+        // Get the first assistant response
+        assistantResponse = await playgroundDetailsPage.getAssistantResponse(0);
+        await expect(assistantResponse).toBeVisible();
+      });
+
+      test('Verify assistant response contains the expected system prompt', async () => {
+        expect(await assistantResponse.innerText()).toContain('Hello, I am Chat Bot');
+      });
+
+      test(`Delete AI Lab playground for ${playgroundModel}`, async () => {
+        test.setTimeout(70_000);
+        playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
+        await playgroundsPage.waitForLoad();
+
+        await playgroundsPage.deletePlayground(PLAYGROUND_NAME);
+
+        await expect
+          .poll(async () => await playgroundsPage.doesPlaygroundExist(PLAYGROUND_NAME), { timeout: 60_000 })
+          .toBeFalsy();
+        expect(playgroundsPage).toBeDefined();
+      });
+
+      // Images are kept: the recipe tests below reuse the same inference image.
+      test.afterAll(
+        `Ensure cleanup of "${playgroundModel}" and related services`,
+        async ({ runner, page, navigationBar }) => {
+          test.setTimeout(180_000);
+          aiLabPage = await reopenAILabDashboard(runner, page, navigationBar);
+          await cleanupServices();
+          await deleteAllModels();
+        },
+      );
+    });
+  });
+
+  AI_APP_MODEL_AND_NAMES.forEach((appNames, appModel) => {
+    /* eslint-disable sonarjs/no-nested-functions */
+    test.describe.serial(`Model download, AI App tests for ${appModel}`, { tag: '@smoke' }, () => {
+      let catalogPage: AILabCatalogPage;
 
       /*
        * Model Download
@@ -378,71 +468,6 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
           .poll(async () => await waitForCatalogModel(appModel), { timeout: 600_000, intervals: [5_000] })
           .toBeTruthy();
       });
-
-      /*
-       * Playground tests
-       */
-      if (PLAYGROUND_TEST_MODELS.includes(appModel)) {
-        test.describe.serial(`Run Playground tests for ${appModel}`, () => {
-          test(`Create AI Lab playground for ${appModel}`, async () => {
-            test.setTimeout(310_000);
-            playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
-            await playgroundsPage.waitForLoad();
-
-            await playgroundsPage.createNewPlayground(PLAYGROUND_NAME);
-            await playgroundsPage.waitForLoad();
-            // eslint-disable-next-line sonarjs/no-nested-functions
-            await expect
-              .poll(async () => await playgroundsPage.doesPlaygroundExist(PLAYGROUND_NAME), { timeout: 60_000 })
-              .toBeTruthy();
-            expect(playgroundsPage).toBeDefined();
-          });
-
-          test(`Go to AI Lab playground details for ${appModel}`, async () => {
-            playgroundDetailsPage = await playgroundsPage.goToPlaygroundDetails(PLAYGROUND_NAME);
-            await playgroundDetailsPage.waitForLoad();
-
-            await expect(playgroundDetailsPage.conversationSectionLocator).toBeVisible();
-            await expect(playgroundDetailsPage.temperatureSliderLocator).toBeVisible();
-            await expect(playgroundDetailsPage.maxTokensSliderLocator).toBeVisible();
-            await expect(playgroundDetailsPage.topPSliderLocator).toBeVisible();
-            await expect(playgroundDetailsPage.deletePlaygroundButton).toBeEnabled();
-          });
-
-          test('Set system prompt, submit user input, and verify assistant response is visible', async () => {
-            test.setTimeout(100_000);
-            await playgroundDetailsPage.defineSystemPrompt(SYSTEM_PROMPT);
-            await playgroundDetailsPage.submitUserInput('Hello');
-            // Get the first assistant response
-            assistantResponse = await playgroundDetailsPage.getAssistantResponse(0);
-            await expect(assistantResponse).toBeVisible();
-          });
-
-          test('Verify assistant response contains the expected system prompt', async () => {
-            expect(await assistantResponse.innerText()).toContain('Hello, I am Chat Bot');
-          });
-
-          test(`Delete AI Lab playground for ${appModel}`, async () => {
-            test.setTimeout(70_000);
-            playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();
-            await playgroundsPage.waitForLoad();
-
-            await playgroundsPage.deletePlayground(PLAYGROUND_NAME);
-
-            // eslint-disable-next-line sonarjs/no-nested-functions
-            await expect
-              .poll(async () => await playgroundsPage.doesPlaygroundExist(PLAYGROUND_NAME), { timeout: 60_000 })
-              .toBeFalsy();
-            expect(playgroundsPage).toBeDefined();
-          });
-
-          test(`Cleaning up model service`, async () => {
-            test.setTimeout(120_000);
-            await cleanupServices();
-            expect(aiLabPage).toBeDefined();
-          });
-        });
-      }
 
       /*
        * Perform app installation tests for each app name associated with the model

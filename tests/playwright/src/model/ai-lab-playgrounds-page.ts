@@ -48,7 +48,10 @@ export class AILabPlaygroundsPage extends AILabBasePage {
     await playExpect(this.playgroundNameInput).toHaveValue(name);
     await playExpect(this.createPlaygroundButton).toBeEnabled();
     await this.createPlaygroundButton.click();
-    await playExpect(this.createPlaygroundButton).not.toBeVisible({ timeout });
+    // The button stays visible as "Loading Create playground" while the image is pulled; wait for the form to close.
+    await playExpect(
+      this.webview.getByRole('heading', { name: 'New Playground environment', exact: true }),
+    ).not.toBeVisible({ timeout });
     return this;
   }
 

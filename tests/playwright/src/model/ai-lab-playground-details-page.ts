@@ -89,8 +89,12 @@ export class AILabPlaygroundDetailsPage extends AILabBasePage {
   }
 
   async getAssistantResponse(index: number): Promise<Locator> {
-    await playExpect(this.sendPromptButton).toBeVisible({ timeout: 100_000 });
+    // The prompt input is disabled while the response is being generated and enabled
+    // again once it is complete, so waiting for it to be enabled means the returned
+    // response is complete.
+    await playExpect(this.promptTextAreaLocator).toBeEnabled({ timeout: 100_000 });
     const assistantResponse = this.conversationSectionLocator.getByLabel('Assistant message').nth(index);
+    await playExpect(assistantResponse).toBeVisible();
     return assistantResponse;
   }
 }

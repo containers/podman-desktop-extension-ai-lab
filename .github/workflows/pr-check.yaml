@@ -98,7 +98,7 @@ jobs:
 
       - name: Install Podman Desktop
         id: podman-desktop-install
-        uses: podman-desktop/gh-extensions-actions/.github/actions/podman-desktop-install@e59cd52b942e8dfcc187293c5d8e9f3831c7ac0c # v0.11.0
+        uses: podman-desktop/gh-extensions-actions/.github/actions/podman-desktop-install@4c3b0be006e58d9981d34ae64056bd9c52d88738 # v0.13.0
         with:
           version: ${{ steps.podman-desktop-version.outputs.version }}
           github-token: ${{ secrets.GITHUB_TOKEN }}

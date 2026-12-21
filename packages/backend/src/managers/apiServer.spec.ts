@@ -24,6 +24,8 @@ import { ApiServer, PREFERENCE_RANDOM_PORT } from './apiServer';
 import request from 'supertest';
 import type * as podmanDesktopApi from '@podman-desktop/api';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import type { Server } from 'node:http';
 import type { ModelsManager } from './modelsManager';
 import type { EventEmitter } from 'node:events';
@@ -50,6 +52,16 @@ vi.mock('openai', () => {
     },
   };
   return { default: OpenAI };
+});
+
+const swaggerUiDist = vi.hoisted(() => ({ path: undefined as string | undefined }));
+
+vi.mock('swagger-ui-dist', async importOriginal => {
+  const original = await importOriginal<typeof import('swagger-ui-dist')>();
+  return {
+    ...original,
+    getAbsoluteFSPath: (): string => swaggerUiDist.path ?? original.getAbsoluteFSPath(),
+  };
 });
 
 class TestApiServer extends ApiServer {
@@ -226,6 +238,37 @@ test('/api-docs/9000 returns swagger UI', async () => {
 
   // Ensure it returns the Swagger UI page
   expect(response.text).toContain('<title>Swagger UI</title>');
+});
+
+test('/api-docs/9000/swagger-ui.css is served when the extension is installed under a dot directory', async () => {
+  // Podman Desktop installs extensions below ~/.local/share/..., a path containing a dot-prefixed directory
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lab-swagger-'));
+  const distDir = path.join(root, '.local', 'extension', 'dist');
+  fs.mkdirSync(path.join(distDir, 'swagger-ui'), { recursive: true });
+  fs.writeFileSync(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), '.swagger-ui {}');
+
+  swaggerUiDist.path = distDir;
+  const dotServer = new TestApiServer(
+    extensionContext,
+    modelsManager,
+    catalogManager,
+    inferenceManager,
+    configurationRegistry,
+    containerRegistry,
+  );
+  try {
+    await dotServer.init();
+    await new Promise(resolve => setTimeout(resolve, 0)); // wait for random port to be set
+    await request(dotServer.getListener()!)
+      .get('/api-docs/9000/swagger-ui.css')
+      .expect(200)
+      .expect('Content-Type', /text\/css/);
+  } finally {
+    swaggerUiDist.path = undefined;
+    dotServer.dispose();
+    await once(dotServer.getListener() as EventEmitter, 'close');
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('verify listening on localhost', async () => {

@@ -221,7 +221,9 @@ export class ApiServer implements Disposable {
       function (req: SwaggerRequest, res: Response, next: NextFunction) {
         if (req.path.startsWith('/swagger-ui') && req.path !== '/swagger-ui-init.js') {
           // serve the swagger-ui-dist file from swaggerPath
-          res.sendFile(path.join(swaggerPath, req.path));
+          // use the root option: sendFile rejects (404) absolute paths containing a dot-prefixed directory,
+          // such as the ~/.local/share/... folder where Podman Desktop installs extensions
+          res.sendFile(req.path, { root: swaggerPath });
           return;
         }
         const copyOpenAiJson = structuredClone(openAiApi);

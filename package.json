@@ -73,7 +73,7 @@
     "msw": "^3.0.10",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
-    "svelte-check": "^4.8.0",
+    "svelte-check": "^4.8.1",
     "svelte-eslint-parser": "^1.13.0",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.76.0",

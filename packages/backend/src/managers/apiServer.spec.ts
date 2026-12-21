@@ -41,6 +41,7 @@ import type { InferenceServer } from '@shared/models/IInference';
 import OpenAI from 'openai';
 import type { ChatCompletion, ChatCompletionChunk } from 'openai/resources';
 import { Stream } from 'openai/streaming';
+import { getAbsoluteFSPath } from 'swagger-ui-dist';
 
 vi.mock('openai', () => {
   const OpenAI = vi.fn();
@@ -54,15 +55,7 @@ vi.mock('openai', () => {
   return { default: OpenAI };
 });
 
-const swaggerUiDist = vi.hoisted(() => ({ path: undefined as string | undefined }));
-
-vi.mock('swagger-ui-dist', async importOriginal => {
-  const original = await importOriginal<typeof import('swagger-ui-dist')>();
-  return {
-    ...original,
-    getAbsoluteFSPath: (): string => swaggerUiDist.path ?? original.getAbsoluteFSPath(),
-  };
-});
+vi.mock('swagger-ui-dist');
 
 class TestApiServer extends ApiServer {
   public override getListener(): Server | undefined {
@@ -106,6 +99,7 @@ const containerRegistry = {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  vi.mocked(getAbsoluteFSPath).mockReturnValue(path.join(os.tmpdir(), 'swagger-ui-dist'));
   server = new TestApiServer(
     extensionContext,
     modelsManager,
@@ -247,7 +241,7 @@ test('/api-docs/9000/swagger-ui.css is served when the extension is installed un
   fs.mkdirSync(path.join(distDir, 'swagger-ui'), { recursive: true });
   fs.writeFileSync(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), '.swagger-ui {}');
 
-  swaggerUiDist.path = distDir;
+  vi.mocked(getAbsoluteFSPath).mockReturnValue(distDir);
   const dotServer = new TestApiServer(
     extensionContext,
     modelsManager,
@@ -264,7 +258,6 @@ test('/api-docs/9000/swagger-ui.css is served when the extension is installed un
       .expect(200)
       .expect('Content-Type', /text\/css/);
   } finally {
-    swaggerUiDist.path = undefined;
     dotServer.dispose();
     await once(dotServer.getListener() as EventEmitter, 'close');
     fs.rmSync(root, { recursive: true, force: true });

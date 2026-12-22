@@ -417,8 +417,8 @@ importers:
         specifier: ^1.30.5
         version: 1.30.5(svelte-fa@4.0.4(svelte@5.61.1(@typescript-eslint/types@8.76.0)))(svelte@5.61.1(@typescript-eslint/types@8.76.0))
       filesize:
-        specifier: ^11.0.36
-        version: 11.0.36
+        specifier: ^11.0.38
+        version: 11.0.38
       humanize-duration:
         specifier: ^3.36.1
         version: 3.36.1
@@ -2822,8 +2822,8 @@ packages:
     resolution: {integrity: sha512-RLoqTXE8/vPmMuTI88DAzhMYC99I8BWv7zYP4A1puo5HIjEJ5EX48ighy4ZyKMG9EDXxBgW6e++cn7d1xuFghA==}
     engines: {node: '>=0.10.0'}
 
-  filesize@11.0.36:
-    resolution: {integrity: sha512-Vz9v7EIcWoGpx2DSSeioLAuoh55BcjJ1LuP/LcfcskVyTUpMew3jRxtqWk55zdCoqvReh3hKWHH6FLjtlzoO0g==}
+  filesize@11.0.38:
+    resolution: {integrity: sha512-2nYDIwV6AwLIJjUsbD3jK5hshJhHiHoHPkKurI2kxS/vpMY3SJ6277v4OV7bX+0HGKj09xHe19potAoUJPhXtA==}
     engines: {node: '>= 10.8.0'}
 
   fill-range@7.1.1:
@@ -7073,7 +7073,7 @@ snapshots:
 
   file-type@3.9.0: {}
 
-  filesize@11.0.36: {}
+  filesize@11.0.38: {}
 
   fill-range@7.1.1:
     dependencies:

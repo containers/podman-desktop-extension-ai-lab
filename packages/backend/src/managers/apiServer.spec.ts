@@ -26,6 +26,7 @@ import type * as podmanDesktopApi from '@podman-desktop/api';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import { Readable } from 'node:stream';
 import type { Server } from 'node:http';
 import type { ModelsManager } from './modelsManager';
 import type { EventEmitter } from 'node:events';
@@ -236,10 +237,8 @@ test('/api-docs/9000 returns swagger UI', async () => {
 
 test('/api-docs/9000/swagger-ui.css is served when the extension is installed under a dot directory', async () => {
   // Podman Desktop installs extensions below ~/.local/share/..., a path containing a dot-prefixed directory
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lab-swagger-'));
-  const distDir = path.join(root, '.local', 'extension', 'dist');
-  fs.mkdirSync(path.join(distDir, 'swagger-ui'), { recursive: true });
-  fs.writeFileSync(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), '.swagger-ui {}');
+  const distDir = path.resolve('/home/user/.local/share/containers/podman-desktop/extensions-storage/ai-lab/dist');
+  const css = '.swagger-ui {}';
 
   vi.mocked(getAbsoluteFSPath).mockReturnValue(distDir);
   const dotServer = new TestApiServer(
@@ -250,17 +249,35 @@ test('/api-docs/9000/swagger-ui.css is served when the extension is installed un
     configurationRegistry,
     containerRegistry,
   );
+  await dotServer.init();
+  await new Promise(resolve => setTimeout(resolve, 0)); // wait for random port to be set
+
+  // sendFile reads through the CommonJS fs module, which vi.mock('node:fs') does not intercept: spy on it instead
+  const statSpy = vi.spyOn(fs, 'stat').mockImplementation(((
+    _file: fs.PathLike,
+    callback: (err: NodeJS.ErrnoException | undefined, stats: fs.Stats) => void,
+  ) => {
+    callback(undefined, {
+      isDirectory: () => false,
+      size: Buffer.byteLength(css),
+      ino: 0,
+      ctime: new Date(),
+      mtime: new Date(),
+    } as fs.Stats);
+  }) as typeof fs.stat);
+  const createReadStreamSpy = vi.spyOn(fs, 'createReadStream').mockReturnValue(Readable.from(css) as fs.ReadStream);
   try {
-    await dotServer.init();
-    await new Promise(resolve => setTimeout(resolve, 0)); // wait for random port to be set
-    await request(dotServer.getListener()!)
+    const response = await request(dotServer.getListener()!)
       .get('/api-docs/9000/swagger-ui.css')
       .expect(200)
       .expect('Content-Type', /text\/css/);
+    expect(response.text).toBe(css);
+    expect(statSpy).toHaveBeenCalledWith(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), expect.any(Function));
   } finally {
+    statSpy.mockRestore();
+    createReadStreamSpy.mockRestore();
     dotServer.dispose();
     await once(dotServer.getListener() as EventEmitter, 'close');
-    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

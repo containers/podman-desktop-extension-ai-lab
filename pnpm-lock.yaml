@@ -308,8 +308,8 @@ importers:
         specifier: ^0.4.6
         version: 0.4.6
       '@huggingface/hub':
-        specifier: ^2.18.1
-        version: 2.18.1
+        specifier: ^2.19.0
+        version: 2.19.0
       ai:
         specifier: ^7.1.15
         version: 7.1.15(zod@4.6.7)
@@ -948,16 +948,16 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@huggingface/hub@2.18.1':
-    resolution: {integrity: sha512-m0R7xWZCu5VNEpIp6Ni21rRvLo1jO3QYTfTbd5ap2HHt3NAkaIreWozFeXR//dWnrpJmgsKPzDO1tbeBWqRnug==}
+  '@huggingface/hub@2.19.0':
+    resolution: {integrity: sha512-9wJ6joHwJJ7PnG/LBfuIJ7MDE46hilwQt18Z0F1EkHR8gcjNawYsS8fD9HQViTjL3LEayYlPhiwS/Rcws2Hccw==}
     engines: {node: '>=18'}
     hasBin: true
 
   '@huggingface/tasks@0.21.61':
     resolution: {integrity: sha512-bAki2SyAkxYbzYCAcOmPYq++CzCHI1CkxeVQnF2jkXAh60wnIuR+jZJ+Eha1aaI049bB1aO8H+icr4C/kvLnuw==}
 
-  '@huggingface/tasks@0.22.37':
-    resolution: {integrity: sha512-5OEpsCgvv2PbOrQ1F4udO4qjC6n4f4+HGlDiIzSKpmUiJOuyzjpT6g28N3x8Hezh8reReEF8d8yz0SVJLn9kBg==}
+  '@huggingface/tasks@0.22.68':
+    resolution: {integrity: sha512-llgbgEklGIAvP6VSUb+gB+uRxOzsysxRTkTfc0cl1d4O+7re0eAWeunJbVpdSAtJo7DG0AqXOqICJLRmyRZfQg==}
 
   '@huggingface/xetchunk-wasm@0.2.0':
     resolution: {integrity: sha512-cmp7oAAWeCpZGrVQTP/LxDtJdzGMfpxwkEVsZsk5jZQ2FwP2njm8LnyobhnQvLpkSAcJJwUzFJC0PYS9ZsqeTg==}
@@ -5126,16 +5126,16 @@ snapshots:
     dependencies:
       '@huggingface/tasks': 0.21.61
 
-  '@huggingface/hub@2.18.1':
+  '@huggingface/hub@2.19.0':
     dependencies:
-      '@huggingface/tasks': 0.22.37
+      '@huggingface/tasks': 0.22.68
       '@huggingface/xetchunk-wasm': 0.2.0
     optionalDependencies:
       cli-progress: 3.12.0
 
   '@huggingface/tasks@0.21.61': {}
 
-  '@huggingface/tasks@0.22.37': {}
+  '@huggingface/tasks@0.22.68': {}
 
   '@huggingface/xetchunk-wasm@0.2.0':
     dependencies:

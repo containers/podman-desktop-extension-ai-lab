@@ -320,8 +320,8 @@ importers:
         specifier: ^5.8.1
         version: 5.8.1(@types/json-schema@7.0.15)(express@5.3.0(supports-color@10.2.2))
       isomorphic-git:
-        specifier: ^1.45.14
-        version: 1.45.14
+        specifier: ^1.45.16
+        version: 1.45.16
       js-yaml:
         specifier: ^5.6.1
         version: 5.6.1
@@ -3302,8 +3302,8 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  isomorphic-git@1.45.14:
-    resolution: {integrity: sha512-sQ8rQOXoJoP53GBW8uLHxO8E0SlwTV1OPtzMeH3kwPZjVGKoJWZwV5InMsM+ouuh5cRo7paT9frlUUbXPXQJVA==}
+  isomorphic-git@1.45.16:
+    resolution: {integrity: sha512-+GyfWVBmUmaO0Bf8xneG1NL7G1y7rFw2wmNjTZogHBMJwafZjyo0W7WiGx1JCHZG0yzEi51mYxItp9au9Q4Iew==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -7623,7 +7623,7 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isomorphic-git@1.45.14:
+  isomorphic-git@1.45.16:
     dependencies:
       async-lock: 1.4.1
       clean-git-ref: 2.0.1

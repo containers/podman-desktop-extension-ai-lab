@@ -57,6 +57,8 @@ vi.mock('openai', () => {
 });
 
 vi.mock('swagger-ui-dist');
+// spy: true patches the fs object which Express loads with require(); a plain automock does not reach it
+vi.mock('node:fs', { spy: true });
 
 class TestApiServer extends ApiServer {
   public override getListener(): Server | undefined {
@@ -252,8 +254,7 @@ test('/api-docs/9000/swagger-ui.css is served when the extension is installed un
   await dotServer.init();
   await new Promise(resolve => setTimeout(resolve, 0)); // wait for random port to be set
 
-  // sendFile reads through the CommonJS fs module, which vi.mock('node:fs') does not intercept: spy on it instead
-  const statSpy = vi.spyOn(fs, 'stat').mockImplementation(((
+  vi.mocked(fs.stat).mockImplementation(((
     _file: fs.PathLike,
     callback: (err: NodeJS.ErrnoException | undefined, stats: fs.Stats) => void,
   ) => {
@@ -265,17 +266,17 @@ test('/api-docs/9000/swagger-ui.css is served when the extension is installed un
       mtime: new Date(),
     } as fs.Stats);
   }) as typeof fs.stat);
-  const createReadStreamSpy = vi.spyOn(fs, 'createReadStream').mockReturnValue(Readable.from(css) as fs.ReadStream);
+  vi.mocked(fs.createReadStream).mockReturnValue(Readable.from(css) as fs.ReadStream);
   try {
     const response = await request(dotServer.getListener()!)
       .get('/api-docs/9000/swagger-ui.css')
       .expect(200)
       .expect('Content-Type', /text\/css/);
     expect(response.text).toBe(css);
-    expect(statSpy).toHaveBeenCalledWith(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), expect.any(Function));
+    expect(fs.stat).toHaveBeenCalledWith(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), expect.any(Function));
   } finally {
-    statSpy.mockRestore();
-    createReadStreamSpy.mockRestore();
+    vi.mocked(fs.stat).mockReset();
+    vi.mocked(fs.createReadStream).mockReset();
     dotServer.dispose();
     await once(dotServer.getListener() as EventEmitter, 'close');
   }

@@ -316,8 +316,8 @@ export class PodmanConnection extends Publisher<ContainerProviderConnectionInfo[
     // starting from podman desktop 1.10 we have the navigate functions
     const hasNavigateFunction = !!navigation.navigateToResources;
 
-    // if we do not precise the connection and are on linux we assume native usage
-    if (env.isLinux && !options.connection) {
+    // On Linux, if no connection is specified or the connection is native (no VM), assume native usage
+    if (env.isLinux && (!options.connection || options.connection.vmType === VMType.UNKNOWN)) {
       return {
         status: 'native',
         canRedirect: hasNavigateFunction,

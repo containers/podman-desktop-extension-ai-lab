@@ -278,8 +278,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0(prettier@3.10.3)(svelte@5.63.0(@typescript-eslint/types@8.76.0))
       svelte-check:
-        specifier: ^4.8.1
-        version: 4.8.1(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)
+        specifier: ^4.8.2
+        version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)
       svelte-eslint-parser:
         specifier: ^1.13.0
         version: 1.13.0(svelte@5.63.0(@typescript-eslint/types@8.76.0))
@@ -4298,8 +4298,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  svelte-check@4.8.1:
-    resolution: {integrity: sha512-+EYF9/vsTxIbJypB+1mFz1BU7hCPWphsk+Nl9Ox/x98I6lHvwIdeK6D0mNCUXl2U42BKIpycqvgLWVaMS7zOOg==}
+  svelte-check@4.8.2:
+    resolution: {integrity: sha512-4r+Oc1KGMGNdlZxOADANFc53Mlqp0mMqo4JCpgAN512EQQ/5HeCZYJLKpFFOc+lBTkBWSJ/zTJ/PhdciMXM2ZQ==}
     engines: {node: '>= 18.0.0'}
     hasBin: true
     peerDependencies:
@@ -8594,7 +8594,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  svelte-check@4.8.1(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3):
+  svelte-check@4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@sveltejs/load-config': 0.2.4

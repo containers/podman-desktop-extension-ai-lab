@@ -24,6 +24,9 @@ import { ApiServer, PREFERENCE_RANDOM_PORT } from './apiServer';
 import request from 'supertest';
 import type * as podmanDesktopApi from '@podman-desktop/api';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { Readable } from 'node:stream';
 import type { Server } from 'node:http';
 import type { ModelsManager } from './modelsManager';
 import type { EventEmitter } from 'node:events';
@@ -39,6 +42,7 @@ import type { InferenceServer } from '@shared/models/IInference';
 import OpenAI from 'openai';
 import type { ChatCompletion, ChatCompletionChunk } from 'openai/resources';
 import { Stream } from 'openai/streaming';
+import { getAbsoluteFSPath } from 'swagger-ui-dist';
 
 vi.mock('openai', () => {
   const OpenAI = vi.fn();
@@ -51,6 +55,10 @@ vi.mock('openai', () => {
   };
   return { default: OpenAI };
 });
+
+vi.mock('swagger-ui-dist');
+// spy: true patches the fs object which Express loads with require(); a plain automock does not reach it
+vi.mock('node:fs', { spy: true });
 
 class TestApiServer extends ApiServer {
   public override getListener(): Server | undefined {
@@ -94,6 +102,7 @@ const containerRegistry = {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  vi.mocked(getAbsoluteFSPath).mockReturnValue(path.join(os.tmpdir(), 'swagger-ui-dist'));
   server = new TestApiServer(
     extensionContext,
     modelsManager,
@@ -226,6 +235,51 @@ test('/api-docs/9000 returns swagger UI', async () => {
 
   // Ensure it returns the Swagger UI page
   expect(response.text).toContain('<title>Swagger UI</title>');
+});
+
+test('/api-docs/9000/swagger-ui.css is served when the extension is installed under a dot directory', async () => {
+  // Podman Desktop installs extensions below ~/.local/share/..., a path containing a dot-prefixed directory
+  const distDir = path.resolve('/home/user/.local/share/containers/podman-desktop/extensions-storage/ai-lab/dist');
+  const css = '.swagger-ui {}';
+
+  vi.mocked(getAbsoluteFSPath).mockReturnValue(distDir);
+  const dotServer = new TestApiServer(
+    extensionContext,
+    modelsManager,
+    catalogManager,
+    inferenceManager,
+    configurationRegistry,
+    containerRegistry,
+  );
+  await dotServer.init();
+  await new Promise(resolve => setTimeout(resolve, 0)); // wait for random port to be set
+
+  vi.mocked(fs.stat).mockImplementation(((
+    _file: fs.PathLike,
+    callback: (err: NodeJS.ErrnoException | undefined, stats: fs.Stats) => void,
+  ) => {
+    callback(undefined, {
+      isDirectory: () => false,
+      size: Buffer.byteLength(css),
+      ino: 0,
+      ctime: new Date(),
+      mtime: new Date(),
+    } as fs.Stats);
+  }) as typeof fs.stat);
+  vi.mocked(fs.createReadStream).mockReturnValue(Readable.from(css) as fs.ReadStream);
+  try {
+    const response = await request(dotServer.getListener()!)
+      .get('/api-docs/9000/swagger-ui.css')
+      .expect(200)
+      .expect('Content-Type', /text\/css/);
+    expect(response.text).toBe(css);
+    expect(fs.stat).toHaveBeenCalledWith(path.join(distDir, 'swagger-ui', 'swagger-ui.css'), expect.any(Function));
+  } finally {
+    vi.mocked(fs.stat).mockReset();
+    vi.mocked(fs.createReadStream).mockReset();
+    dotServer.dispose();
+    await once(dotServer.getListener() as EventEmitter, 'close');
+  }
 });
 
 test('verify listening on localhost', async () => {

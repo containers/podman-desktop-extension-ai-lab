@@ -317,8 +317,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0(supports-color@10.2.2)
       express-openapi-validator:
-        specifier: ^5.8.1
-        version: 5.8.1(@types/json-schema@7.0.15)(express@5.3.0(supports-color@10.2.2))
+        specifier: ^5.9.0
+        version: 5.9.0(express@5.3.0(supports-color@10.2.2))
       isomorphic-git:
         specifier: ^1.45.16
         version: 1.45.16
@@ -546,12 +546,6 @@ packages:
   '@ai-sdk/provider@4.0.43':
     resolution: {integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==}
     engines: {node: '>=22'}
-
-  '@apidevtools/json-schema-ref-parser@14.2.1':
-    resolution: {integrity: sha512-HmdFw9CDYqM6B25pqGBpNeLCKvGPlIx1EbLrVL0zPvj50CJQUHyBNBw45Muk0kEIkogo1VZvOKHajdMuAzSxRg==}
-    engines: {node: '>= 20'}
-    peerDependencies:
-      '@types/json-schema': ^7.0.15
 
   '@babel/code-frame@7.29.0':
     resolution: {integrity: sha512-9NhCeYjq9+3uxgdtp20LSiJXJvN0FeCtNGpJxuMFZ1Kv3cWUNb6DOhJwUvcVCzKGR66cw4njwM6hrJLqgOwbcw==}
@@ -2816,8 +2810,8 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  express-openapi-validator@5.8.1:
-    resolution: {integrity: sha512-J9xWaZ7ikemA3NjE4kw+MLrqNMFchsFr1QL0FxG4HY4StNhZSB7NQqCgqheG2MKipw+MuU2sYgCZeFBEm4LaCA==}
+  express-openapi-validator@5.9.0:
+    resolution: {integrity: sha512-YrzHNTWyWoy4FSU/WA5NGdXepWM5Q/a8TkzJwJ7+SY2NkoEcAqXzQ/+sNcx22ldy49rMDcUepPU8ugIfeWF1Mw==}
     peerDependencies:
       express: '*'
 
@@ -4542,6 +4536,10 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  undici@6.29.2:
+    resolution: {integrity: sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w==}
+    engines: {node: '>=18.17'}
+
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
@@ -4834,11 +4832,6 @@ snapshots:
   '@ai-sdk/provider@4.0.43':
     dependencies:
       json-schema: 0.4.0
-
-  '@apidevtools/json-schema-ref-parser@14.2.1(@types/json-schema@7.0.15)':
-    dependencies:
-      '@types/json-schema': 7.0.15
-      js-yaml: 4.3.2
 
   '@babel/code-frame@7.29.0':
     dependencies:
@@ -7106,15 +7099,15 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  express-openapi-validator@5.8.1(@types/json-schema@7.0.15)(express@5.3.0(supports-color@10.2.2)):
+  express-openapi-validator@5.9.0(express@5.3.0(supports-color@10.2.2)):
     dependencies:
-      '@apidevtools/json-schema-ref-parser': 14.2.1(@types/json-schema@7.0.15)
       '@types/multer': 2.0.0
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
       ajv-formats: 3.0.1
       content-type: 1.0.5
       express: 5.3.0(supports-color@10.2.2)
+      js-yaml: 5.6.1
       json-schema-traverse: 1.0.0
       lodash.clonedeep: 4.5.0
       media-typer: 1.1.1
@@ -7122,8 +7115,7 @@ snapshots:
       ono: 7.1.3
       path-to-regexp: 8.4.2
       qs: 6.16.1
-    transitivePeerDependencies:
-      - '@types/json-schema'
+      undici: 6.29.2
 
   express@5.3.0(supports-color@10.2.2):
     dependencies:
@@ -8830,6 +8822,8 @@ snapshots:
   undici-types@7.24.6: {}
 
   undici-types@8.9.0: {}
+
+  undici@6.29.2: {}
 
   undici@8.14.1: {}
 

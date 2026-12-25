@@ -7,6 +7,8 @@ Podman AI Lab is an open source extension for Podman Desktop to work with LLMs (
 - [Technology](#technology)
 - [Extension features](#extension-features)
 - [Requirements](#requirements)
+- [Supported platforms](#supported-platforms)
+- [Configuration](#configuration)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Contributing](#contributing)
@@ -52,6 +54,29 @@ LLMs AI models are heavy resource consumers both in terms of memory and CPU. Eac
 We recommend a minimum of 12GB of memory and at least 4 CPUs for the Podman machine. On Windows, the podman machine shares memory and CPU with all the Windows Subsystem for Linux (WSL) machines. By default, WSL is set to 50% of total memory and all logical processors. This can be changed in the WSL Settings (See [WSL Config](https://learn.microsoft.com/en-us/windows/wsl/wsl-config#wslconfig)).
 
 As an additional recommended practice, do not run more than 3 models simultaneously.
+
+## Supported platforms
+
+Podman AI Lab runs on the platforms supported by Podman Desktop:
+
+- Windows (using a Podman machine backed by WSL 2)
+- macOS (Intel and Apple silicon)
+- Linux (x86_64 and arm64)
+
+The default model service and most recipes provide container images for both `amd64` and `arm64`. Individual recipes may support only a subset of architectures or require a specific model backend, such as `whisper-cpp` for Audio to Text or `none` for Object Detection; check the recipe details in the catalog or its README before starting it.
+
+Experimental GPU support is available on Linux (NVIDIA with CDI configured, or Intel) and Windows with WSL 2 (NVIDIA or Intel). GPU acceleration is not available on macOS. Recipes with GPU support require compatible hardware and drivers, the experimental GPU setting enabled, and a model service image built for the GPU.
+
+## Configuration
+
+AI Lab preferences can be changed in Podman Desktop under Settings > Preferences > AI Lab. The following settings are available:
+
+| Setting                                             | Default                           | Description                                                                                             |
+| --------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Models path (`ai-lab.models.path`)                  | Empty (default extension storage) | Custom folder where models are downloaded. Restart the extension after changing it.                     |
+| Experimental GPU support (`ai-lab.experimentalGPU`) | `false`                           | Enables GPU support for compatible inference servers and recipes. Requires a supported GPU and drivers. |
+| API port (`ai-lab.apiPort`)                         | `10434`                           | Port used by the AI Lab API. Restart the extension after changing it.                                   |
+| Inference runtime (`ai-lab.inferenceRuntime`)       | `all`                             | Default inference runtime for the catalog: `all`, `llama-cpp`, `whisper-cpp`, or `none`.                |
 
 ## Installation
 

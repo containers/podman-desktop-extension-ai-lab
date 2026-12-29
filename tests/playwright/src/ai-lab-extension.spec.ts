@@ -43,6 +43,7 @@ import type { AILabRecipesCatalogPage } from './model/ai-lab-recipes-catalog-pag
 import type { AILabCatalogPage } from './model/ai-lab-model-catalog-page';
 import type { AILabPlaygroundsPage } from './model/ai-lab-playgrounds-page';
 import type { AILabPlaygroundDetailsPage } from './model/ai-lab-playground-details-page';
+import { AILabServiceDetailsPage } from './model/ai-lab-service-details-page';
 import {
   getExtensionCard,
   getExtensionVersion,
@@ -401,9 +402,9 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
         const creationPage = await catalogPage.createModelService(playgroundModel);
         await creationPage.waitForLoad();
 
-        const detailsPage = await creationPage.createService();
-
+        let detailsPage: AILabServiceDetailsPage | undefined;
         try {
+          detailsPage = await creationPage.createService();
           await detailsPage.waitForLoad();
           await expect(detailsPage.inferenceServerType).toBeVisible();
           await expect(detailsPage.inferenceServerType).toHaveText('CPU Inference');
@@ -437,9 +438,21 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
 
           expect(body.choices?.[0]?.message?.role).toBe('assistant');
           expect(body.choices?.[0]?.message?.content).toMatch(/\bParis\b/i);
-        } finally {
-          await detailsPage.deleteService();
+        } catch (error) {
+          try {
+            if (!detailsPage) {
+              // Creation can fail during status polling after the container has started.
+              await creationPage.openServiceDetailsButton.click({ timeout: 10_000 });
+              detailsPage = new AILabServiceDetailsPage(page, creationPage.webview);
+            }
+            await detailsPage.deleteService();
+          } catch (cleanupError) {
+            console.error('Failed to clean up the CPU inference service:', cleanupError);
+          }
+          throw error;
         }
+
+        await detailsPage.deleteService();
       });
 
       test(`Create AI Lab playground for ${playgroundModel}`, async () => {

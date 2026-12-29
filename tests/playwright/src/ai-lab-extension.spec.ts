@@ -381,6 +381,67 @@ test.describe.serial(`AI Lab extension installation and verification`, () => {
         },
       );
 
+      test(`Verify CPU inference for ${playgroundModel}`, async ({ request, runner, page, navigationBar }) => {
+        // eslint-disable-next-line sonarjs/no-skipped-tests
+        test.skip(AI_LAB_TESTS_WITH_GPU_ENABLED, 'CPU inference requires GPU support to be disabled');
+
+        test.setTimeout(1_200_000);
+
+        const preferencesPage = await openAILabPreferences(navigationBar, page);
+        const gpuEnabled = await preferencesPage.isGPUPreferenceEnabled();
+
+        aiLabPage = await reopenAILabDashboard(runner, page, navigationBar);
+        await aiLabPage.navigationBar.waitForLoad();
+
+        expect(gpuEnabled).toBeFalsy();
+
+        const catalogPage = await aiLabPage.navigationBar.openCatalog();
+        await catalogPage.waitForLoad();
+
+        const creationPage = await catalogPage.createModelService(playgroundModel);
+        await creationPage.waitForLoad();
+
+        const detailsPage = await creationPage.createService();
+
+        try {
+          await detailsPage.waitForLoad();
+          await expect(detailsPage.inferenceServerType).toBeVisible();
+          await expect(detailsPage.inferenceServerType).toHaveText('CPU Inference');
+
+          await expect
+            .poll(async () => await detailsPage.getServiceState(), {
+              timeout: 60_000,
+            })
+            .toBe('RUNNING');
+
+          const port = await detailsPage.getInferenceServerPort();
+          expect(port).toMatch(/^\d+$/);
+
+          const response = await request.post(`http://localhost:${port}/v1/chat/completions`, {
+            data: {
+              messages: [
+                {
+                  role: 'user',
+                  content: 'What is the capital of France? Answer in one word.',
+                },
+              ],
+              temperature: 0,
+              max_tokens: 32,
+            },
+            timeout: 600_000,
+          });
+
+          expect(response.ok()).toBeTruthy();
+
+          const body = await response.json();
+
+          expect(body.choices?.[0]?.message?.role).toBe('assistant');
+          expect(body.choices?.[0]?.message?.content).toMatch(/\bParis\b/i);
+        } finally {
+          await detailsPage.deleteService();
+        }
+      });
+
       test(`Create AI Lab playground for ${playgroundModel}`, async () => {
         test.setTimeout(400_000);
         playgroundsPage = await aiLabPage.navigationBar.openPlaygrounds();

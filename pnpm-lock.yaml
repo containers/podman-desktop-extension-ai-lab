@@ -320,8 +320,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0(supports-color@10.2.2)
       express-openapi-validator:
-        specifier: ^5.9.0
-        version: 5.9.0(express@5.3.0(supports-color@10.2.2))
+        specifier: ^5.9.2
+        version: 5.9.2(express@5.3.0(supports-color@10.2.2))
       isomorphic-git:
         specifier: ^1.46.0
         version: 1.46.0
@@ -2754,8 +2754,8 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  express-openapi-validator@5.9.0:
-    resolution: {integrity: sha512-YrzHNTWyWoy4FSU/WA5NGdXepWM5Q/a8TkzJwJ7+SY2NkoEcAqXzQ/+sNcx22ldy49rMDcUepPU8ugIfeWF1Mw==}
+  express-openapi-validator@5.9.2:
+    resolution: {integrity: sha512-AKVI1Ib4TcekttGX5apFcw6bi5o9itjnE8t7jXdZyG7h5Rpy5KIKs3P4OShDTUJZFj+QNmmGy2WrWS8+XDH+Gg==}
     peerDependencies:
       express: '*'
 
@@ -6958,7 +6958,7 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  express-openapi-validator@5.9.0(express@5.3.0(supports-color@10.2.2)):
+  express-openapi-validator@5.9.2(express@5.3.0(supports-color@10.2.2)):
     dependencies:
       '@types/multer': 2.0.0
       ajv: 8.20.0

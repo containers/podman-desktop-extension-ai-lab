@@ -258,3 +258,31 @@ test('should show lowResourcesMachine banner without action if the running machi
   const btnUpdate = screen.queryByRole('button', { name: 'Update now' });
   expect(btnUpdate).not.toBeInTheDocument();
 });
+
+test('should clear stale warning banner when switching from low-resources to native and show again if back to low-resources', async () => {
+  const lowResourcesInfo: ContainerConnectionInfo = {
+    name: 'Podman Machine',
+    canEdit: true,
+    canRedirect: true,
+    cpus: 4,
+    cpusExpected: 10,
+    memoryExpected: 10,
+    memoryIdle: 5,
+    status: 'low-resources',
+  };
+  const nativeInfo: ContainerConnectionInfo = {
+    status: 'native',
+    canRedirect: true,
+  };
+
+  const { rerender } = render(ContainerConnectionStatusInfo, { connectionInfo: lowResourcesInfo });
+  expect(screen.getByLabelText('Container connection info banner')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Update now' })).toBeInTheDocument();
+
+  await rerender({ connectionInfo: nativeInfo });
+  expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
+
+  await rerender({ connectionInfo: lowResourcesInfo });
+  expect(screen.getByLabelText('Container connection info banner')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Update now' })).toBeInTheDocument();
+});

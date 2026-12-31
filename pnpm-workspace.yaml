@@ -21,6 +21,8 @@ overrides:
   ajv@^8: ^8.20.0
   semver@^6: ^6.3.2
   semver@^7: ^7.8.6
+  js-yaml@^4: ^4.3.3
+  js-yaml@^5: ^5.6.2
 nodeLinker: hoisted
 allowBuilds:
   '@scarf/scarf': false

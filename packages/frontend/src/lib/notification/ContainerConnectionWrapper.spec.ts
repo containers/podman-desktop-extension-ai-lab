@@ -158,3 +158,52 @@ test.each(['inference', 'recipe'] as const)(
     });
   },
 );
+
+test('ignores stale low-resources response when switching to native before it resolves', async () => {
+  let resolveSlowCheck: ((value: ContainerConnectionInfo) => void) | undefined;
+  let callCount = 0;
+
+  vi.mocked(studioClient.checkContainerConnectionStatusAndResources).mockImplementation(async () => {
+    callCount += 1;
+    if (callCount === 1) {
+      return await new Promise<ContainerConnectionInfo>(resolve => {
+        resolveSlowCheck = resolve;
+      });
+    }
+    return { status: 'native' };
+  });
+
+  const qemuConnection: ContainerProviderConnectionInfo = {
+    name: 'podman-machine-default',
+    displayName: 'Podman Machine',
+    status: 'started',
+    type: 'podman',
+    vmType: VMType.QEMU,
+  };
+  const nativeConnection: ContainerProviderConnectionInfo = {
+    name: 'podman-native',
+    displayName: 'Podman Native',
+    status: 'started',
+    type: 'podman',
+    vmType: VMType.UNKNOWN,
+  };
+
+  const { rerender } = render(ContainerConnectionWrapper, {
+    model: { memory: 1024 } as ModelInfo,
+    containerProviderConnection: qemuConnection,
+    checkContext: 'inference',
+  });
+
+  await rerender({
+    model: { memory: 1024 } as ModelInfo,
+    containerProviderConnection: nativeConnection,
+    checkContext: 'inference',
+  });
+
+  resolveSlowCheck?.({ status: 'low-resources', canRedirect: false });
+  await Promise.resolve();
+
+  await vi.waitFor(() => {
+    expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
+  });
+});

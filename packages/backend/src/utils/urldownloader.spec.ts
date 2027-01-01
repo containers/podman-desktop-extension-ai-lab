@@ -65,7 +65,7 @@ test('perform download failed', async () => {
     https.get as (url: string | URL, options: RequestOptions, callback: (_: IncomingMessage) => void) => ClientRequest,
   ).mockImplementation((_url, _options, callback) => {
     onResponse = callback;
-    return {} as unknown as ClientRequest;
+    return { on: vi.fn() } as unknown as ClientRequest;
   });
 
   const closeMock = vi.fn();
@@ -124,7 +124,7 @@ test('perform download successfully', async () => {
     https.get as (url: string | URL, options: RequestOptions, callback: (_: IncomingMessage) => void) => ClientRequest,
   ).mockImplementation((_url, _options, callback) => {
     onResponse = callback;
-    return {} as unknown as ClientRequest;
+    return { on: vi.fn() } as unknown as ClientRequest;
   });
 
   const closeMock = vi.fn();
@@ -174,6 +174,45 @@ test('perform download successfully', async () => {
     status: 'completed',
   });
   expect(rm).not.toHaveBeenCalled();
+});
+
+test('perform download rejects when the request itself fails (no response)', async () => {
+  const downloader = new URLDownloader('dummyUrl', 'dummyTarget');
+
+  const requestHandlers = new Map<string, (err: Error) => void>();
+  vi.mocked(
+    https.get as (url: string | URL, options: RequestOptions, callback: (_: IncomingMessage) => void) => ClientRequest,
+  ).mockImplementation(() => {
+    return {
+      on: vi.fn((event: string, handler: (err: Error) => void) => {
+        requestHandlers.set(event, handler);
+      }),
+    } as unknown as ClientRequest;
+  });
+  vi.mocked(existsSync).mockReturnValue(true);
+
+  const listenerMock = vi.fn();
+  downloader.onEvent(listenerMock);
+
+  const rejectSpy = vi.fn();
+  downloader.perform('followUpId').catch((e: unknown) => rejectSpy(e));
+
+  // a failing request (DNS, connection refused, reset) must be handled, not left as an unhandled 'error' event
+  await vi.waitFor(() => {
+    expect(requestHandlers.has('error')).toBeTruthy();
+  });
+  requestHandlers.get('error')?.(new Error('connect ECONNREFUSED'));
+
+  await vi.waitFor(() => {
+    expect(downloader.completed).toBeTruthy();
+  });
+
+  expect(rejectSpy).toHaveBeenCalledWith('connect ECONNREFUSED');
+  expect(listenerMock).toHaveBeenCalledWith({
+    id: 'followUpId',
+    message: 'Something went wrong: connect ECONNREFUSED.',
+    status: 'error',
+  });
 });
 
 class DownloaderTest extends URLDownloader {

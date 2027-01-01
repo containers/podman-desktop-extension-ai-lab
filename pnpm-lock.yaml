@@ -349,8 +349,8 @@ importers:
         specifier: ^5.0.1
         version: 5.0.1(express@5.3.0(supports-color@10.2.2))
       systeminformation:
-        specifier: ^6.6.1
-        version: 6.6.1
+        specifier: ^6.6.2
+        version: 6.6.2
       xml-js:
         specifier: ^1.6.11
         version: 1.6.11
@@ -4283,8 +4283,8 @@ packages:
     peerDependencies:
       express: '>=4.0.0 || >=5.0.0-beta'
 
-  systeminformation@6.6.1:
-    resolution: {integrity: sha512-OigUG1K2pQAJa4vg3QJRhjbSteC7RJpYb5qwlHkGgpoXDvjM1rHAM0DCGSvOyY1sC7Eonvl2ol1GOJ3ARz3HfA==}
+  systeminformation@6.6.2:
+    resolution: {integrity: sha512-17YiobT52FMk3dewmRCJGM3ZE9IG6QIArhkVo1tfKWo7Q5iqxOksMz8qyKKY3ec17/mUPwxEycdcKe/GiOpAIQ==}
     engines: {node: '>=20.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
@@ -8428,7 +8428,7 @@ snapshots:
       express: 5.3.0(supports-color@10.2.2)
       swagger-ui-dist: 5.36.0
 
-  systeminformation@6.6.1: {}
+  systeminformation@6.6.2: {}
 
   tagged-tag@1.0.0: {}
 

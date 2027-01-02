@@ -19,11 +19,12 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { tick } from 'svelte';
 import { render, screen } from '@testing-library/svelte';
 import { studioClient } from '../../utils/client';
 import ContainerConnectionWrapper from '/@/lib/notification/ContainerConnectionWrapper.svelte';
 import type { ModelInfo } from '@shared/models/IModelInfo';
-import type { ContainerProviderConnectionInfo } from '@shared/models/IContainerConnectionInfo';
+import type { ContainerConnectionInfo, ContainerProviderConnectionInfo } from '@shared/models/IContainerConnectionInfo';
 import { VMType } from '@shared/models/IPodman';
 
 vi.mock('../../utils/client', async () => ({
@@ -170,19 +171,19 @@ test('ignores stale low-resources response when switching to native before it re
         resolveSlowCheck = resolve;
       });
     }
-    return { status: 'native' };
+    return { status: 'native', canRedirect: true };
   });
 
   const qemuConnection: ContainerProviderConnectionInfo = {
     name: 'podman-machine-default',
-    displayName: 'Podman Machine',
+    providerId: 'podman',
     status: 'started',
     type: 'podman',
     vmType: VMType.QEMU,
   };
   const nativeConnection: ContainerProviderConnectionInfo = {
     name: 'podman-native',
-    displayName: 'Podman Native',
+    providerId: 'podman',
     status: 'started',
     type: 'podman',
     vmType: VMType.UNKNOWN,
@@ -200,10 +201,18 @@ test('ignores stale low-resources response when switching to native before it re
     checkContext: 'inference',
   });
 
-  resolveSlowCheck?.({ status: 'low-resources', canRedirect: false });
-  await Promise.resolve();
-
-  await vi.waitFor(() => {
-    expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
+  resolveSlowCheck?.({
+    name: 'Podman machine',
+    cpus: 2,
+    memoryIdle: 2048,
+    cpusExpected: 4,
+    memoryExpected: 4096,
+    status: 'low-resources',
+    canEdit: true,
+    canRedirect: false,
   });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await tick();
+
+  expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
 });

@@ -19,11 +19,12 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { render, screen } from '@testing-library/svelte';
 import { studioClient } from '../../utils/client';
 import ContainerConnectionWrapper from '/@/lib/notification/ContainerConnectionWrapper.svelte';
 import type { ModelInfo } from '@shared/models/IModelInfo';
-import type { ContainerProviderConnectionInfo } from '@shared/models/IContainerConnectionInfo';
+import type { ContainerConnectionInfo, ContainerProviderConnectionInfo } from '@shared/models/IContainerConnectionInfo';
 import { VMType } from '@shared/models/IPodman';
 
 vi.mock('../../utils/client', async () => ({
@@ -107,4 +108,111 @@ test('context should be propagated', async () => {
     model: memoryModel,
     context: 'recipe',
   });
+});
+
+test.each(['inference', 'recipe'] as const)(
+  'clears warning banner when switching from low-resources QEMU connection to native connection in %s workflow',
+  async checkContext => {
+    const memoryModel = { ...modelMock, memory: 1024 };
+    const nativeConnection: ContainerProviderConnectionInfo = {
+      status: 'started',
+      name: 'podman-native',
+      type: 'podman',
+      providerId: 'podman',
+      vmType: VMType.UNKNOWN,
+    };
+
+    vi.mocked(studioClient.checkContainerConnectionStatusAndResources)
+      .mockResolvedValueOnce({
+        name: 'Podman machine',
+        canEdit: true,
+        canRedirect: true,
+        cpus: 2,
+        cpusExpected: 4,
+        memoryExpected: 4096,
+        memoryIdle: 2048,
+        status: 'low-resources',
+      })
+      .mockResolvedValueOnce({
+        status: 'native',
+        canRedirect: true,
+      });
+
+    const { rerender } = render(ContainerConnectionWrapper, {
+      model: memoryModel,
+      containerProviderConnection: connection,
+      checkContext,
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText('Container connection info banner')).toBeInTheDocument();
+    });
+
+    await rerender({
+      model: memoryModel,
+      containerProviderConnection: nativeConnection,
+      checkContext,
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
+    });
+  },
+);
+
+test('ignores stale low-resources response when switching to native before it resolves', async () => {
+  let resolveSlowCheck: ((value: ContainerConnectionInfo) => void) | undefined;
+  let callCount = 0;
+
+  vi.mocked(studioClient.checkContainerConnectionStatusAndResources).mockImplementation(async () => {
+    callCount += 1;
+    if (callCount === 1) {
+      return await new Promise<ContainerConnectionInfo>(resolve => {
+        resolveSlowCheck = resolve;
+      });
+    }
+    return { status: 'native', canRedirect: true };
+  });
+
+  const qemuConnection: ContainerProviderConnectionInfo = {
+    name: 'podman-machine-default',
+    providerId: 'podman',
+    status: 'started',
+    type: 'podman',
+    vmType: VMType.QEMU,
+  };
+  const nativeConnection: ContainerProviderConnectionInfo = {
+    name: 'podman-native',
+    providerId: 'podman',
+    status: 'started',
+    type: 'podman',
+    vmType: VMType.UNKNOWN,
+  };
+
+  const { rerender } = render(ContainerConnectionWrapper, {
+    model: { memory: 1024 } as ModelInfo,
+    containerProviderConnection: qemuConnection,
+    checkContext: 'inference',
+  });
+
+  await rerender({
+    model: { memory: 1024 } as ModelInfo,
+    containerProviderConnection: nativeConnection,
+    checkContext: 'inference',
+  });
+
+  resolveSlowCheck?.({
+    name: 'Podman machine',
+    cpus: 2,
+    memoryIdle: 2048,
+    cpusExpected: 4,
+    memoryExpected: 4096,
+    status: 'low-resources',
+    canEdit: true,
+    canRedirect: false,
+  });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await tick();
+
+  expect(screen.queryByLabelText('Container connection info banner')).not.toBeInTheDocument();
 });

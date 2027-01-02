@@ -17,6 +17,7 @@ interface Props {
 let { containerProviderConnection, model, checkContext = 'inference' }: Props = $props();
 
 let connectionInfo: ContainerConnectionInfo | undefined = $state();
+let checkRequestId = 0;
 let gpuWarningRequired: boolean = $derived(
   !!(
     containerProviderConnection &&
@@ -30,15 +31,21 @@ function shouldRecommendGPU(connection: ContainerProviderConnectionInfo): boolea
 }
 
 async function checkContainerConnectionStatusAndResources(): Promise<void> {
+  const requestId = ++checkRequestId;
   try {
-    connectionInfo = await studioClient.checkContainerConnectionStatusAndResources({
+    const result = await studioClient.checkContainerConnectionStatusAndResources({
       model: model as ModelInfo & { memory: number },
       context: checkContext,
       connection: containerProviderConnection,
     });
+    if (requestId === checkRequestId) {
+      connectionInfo = result;
+    }
   } catch (err: unknown) {
     console.error(err);
-    connectionInfo = undefined;
+    if (requestId === checkRequestId) {
+      connectionInfo = undefined;
+    }
   }
 }
 
@@ -46,6 +53,7 @@ $effect(() => {
   if (typeof model?.memory === 'number' && containerProviderConnection) {
     checkContainerConnectionStatusAndResources().catch(console.error);
   } else {
+    checkRequestId++;
     connectionInfo = undefined;
   }
 });

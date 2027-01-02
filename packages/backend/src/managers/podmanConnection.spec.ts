@@ -583,6 +583,83 @@ describe('checkContainerConnectionStatusAndResources', () => {
     });
   });
 
+  test('return native on Linux when a native connection (VMType.UNKNOWN) is passed', async () => {
+    const manager = new PodmanConnection(rpcExtensionMock);
+    vi.mocked(env).isLinux = true;
+
+    const result = await manager.checkContainerConnectionStatusAndResources({
+      model: modelMock,
+      context: 'inference',
+      connection: {
+        providerId: 'podman',
+        name: 'Podman',
+        type: 'podman',
+        status: 'started',
+        vmType: VMType.UNKNOWN,
+      },
+    });
+    expect(result).toStrictEqual({
+      status: 'native',
+      canRedirect: expect.any(Boolean),
+    });
+    expect(containerEngine.listInfos).not.toHaveBeenCalled();
+  });
+
+  test('check resources on Linux when a Podman Machine connection is passed', async () => {
+    const manager = new PodmanConnection(rpcExtensionMock);
+    vi.mocked(env).isLinux = true;
+
+    vi.mocked(provider.getContainerConnections).mockReturnValue([
+      {
+        connection: {
+          type: 'podman',
+          status: (): ProviderConnectionStatus => 'started',
+          name: 'Podman Machine',
+          vmType: VMType.QEMU,
+          endpoint: {
+            socketPath: './socket-path',
+          },
+        },
+        providerId: 'podman',
+      },
+    ]);
+
+    vi.mocked(containerEngine.listInfos).mockResolvedValue([
+      {
+        engineId: 'engineId',
+        engineName: 'enginerName',
+        engineType: 'podman',
+        cpus: 2,
+        memory: 20,
+        memoryUsed: 0,
+      },
+    ]);
+
+    manager.init();
+
+    const result = await manager.checkContainerConnectionStatusAndResources({
+      model: modelMock,
+      context: 'inference',
+      connection: {
+        providerId: 'podman',
+        name: 'Podman Machine',
+        type: 'podman',
+        status: 'started',
+        vmType: VMType.QEMU,
+      },
+    });
+    expect(result).toStrictEqual({
+      status: 'low-resources',
+      canRedirect: expect.any(Boolean),
+      name: 'Podman Machine',
+      canEdit: false,
+      cpus: 2,
+      memoryIdle: 20,
+      cpusExpected: 4,
+      memoryExpected: 11,
+    });
+  });
+
   test('return noMachineInfo if there is no running podman connection', async () => {
     const manager = new PodmanConnection(rpcExtensionMock);
     vi.mocked(env).isLinux = false;
